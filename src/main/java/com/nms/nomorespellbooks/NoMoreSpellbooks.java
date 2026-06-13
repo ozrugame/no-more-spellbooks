@@ -1,10 +1,15 @@
 package com.nms.nomorespellbooks;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
@@ -21,5 +26,22 @@ public class NoMoreSpellbooks {
         LOG.info("No More Spellbooks initializing");
         com.nms.nomorespellbooks.data.NmsAttachments.TYPES.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        modBus.addListener(this::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(this::onLogin);
+    }
+
+    private void registerPayloads(RegisterPayloadHandlersEvent e) {
+        PayloadRegistrar r = e.registrar("1");
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.Uninstall.TYPE,    com.nms.nomorespellbooks.network.NmsPayloads.Uninstall.CODEC,    com.nms.nomorespellbooks.network.NmsServerHandler::uninstall);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.CODEC,  com.nms.nomorespellbooks.client.NmsClientData::onSyncLearned);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.TYPE,com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.CODEC,com.nms.nomorespellbooks.client.NmsClientData::onSyncInstalled);
+    }
+
+    private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
     }
 }

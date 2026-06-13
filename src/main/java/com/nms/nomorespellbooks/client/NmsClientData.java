@@ -1,0 +1,24 @@
+package com.nms.nomorespellbooks.client;
+
+import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.network.NmsPayloads;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Holds the client's synced copies of learned/installed data. Safe to load on any side. */
+public final class NmsClientData {
+    private NmsClientData() {}
+
+    public static final Map<ResourceLocation, Integer> LEARNED = new HashMap<>();
+    public static volatile List<InstalledEntry> INSTALLED = List.of();
+
+    public static void onSyncLearned(NmsPayloads.SyncLearned p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> { LEARNED.clear(); LEARNED.putAll(p.levels()); });
+    }
+    public static void onSyncInstalled(NmsPayloads.SyncInstalled p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> INSTALLED = List.copyOf(p.entries()));
+    }
+}
