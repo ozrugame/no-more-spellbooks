@@ -50,9 +50,13 @@ import java.util.List;
 @Mixin(AbstractSpell.class)
 public abstract class AbstractSpellAttemptCastMixin {
 
+    // @ModifyVariable with argsOnly capture: the FIRST handler param is the variable being modified
+    // (the ItemStack at arg index 1), followed by the FULL method argument list. The variable and the
+    // first captured arg ("stackArg") are the same ItemStack here.
     @ModifyVariable(method = "attemptInitiateCast", at = @At("HEAD"), argsOnly = true, index = 1)
     private ItemStack nms$supplyVirtualSpellbook(
-            ItemStack stack,
+            ItemStack value,
+            ItemStack stackArg,
             int spellLevel,
             Level level,
             Player player,
@@ -61,17 +65,17 @@ public abstract class AbstractSpellAttemptCastMixin {
             String castingEquipmentSlot) {
 
         // Only the synthetic installed-spell keybind path: SPELLBOOK source, empty stack, server side.
-        if (castSource != CastSource.SPELLBOOK || !stack.isEmpty() || level.isClientSide || player == null) {
-            return stack;
+        if (castSource != CastSource.SPELLBOOK || !value.isEmpty() || level.isClientSide || player == null) {
+            return value;
         }
         // If a real worn spellbook exists in the curio slot, leave EMPTY as Iron's normally would
         // for that path — the worn book is what other systems can resolve from the curio slot.
         if (Utils.getPlayerSpellbookStack(player) != null) {
-            return stack;
+            return value;
         }
         List<SpellData> installed = IronsSpellsBridge.installedSpellData(player);
         if (installed.isEmpty()) {
-            return stack;
+            return value;
         }
         return IronsSpellsBridge.buildVirtualSpellbook(installed);
     }
