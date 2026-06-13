@@ -96,9 +96,17 @@ public final class IronsSpellsBridge {
     /** Installed (spell, level) list for a player, skipping unknown/disabled spells. */
     public static List<SpellData> installedSpellData(Player p) {
         var out = new java.util.ArrayList<SpellData>();
-        for (var e : com.nms.nomorespellbooks.data.NmsAttachments.installed(p).entries()) {
-            AbstractSpell s = spell(e.spellId());
-            if (s != null) out.add(new SpellData(s, e.level()));
+        if (p.level().isClientSide) {
+            // Client: authoritative store is the server attachment, synced to NmsClientData (Task 4).
+            for (var e : com.nms.nomorespellbooks.client.NmsClientData.INSTALLED) {
+                AbstractSpell s = spell(e.spellId());
+                if (s != null) out.add(new SpellData(s, e.level()));
+            }
+        } else {
+            for (var e : com.nms.nomorespellbooks.data.NmsAttachments.installed(p).entries()) {
+                AbstractSpell s = spell(e.spellId());
+                if (s != null) out.add(new SpellData(s, e.level()));
+            }
         }
         return out;
     }
