@@ -11,6 +11,9 @@ description = "Learn spells from scrolls and cast them without a spellbook."
 [[mixins]]
 config = "nomorespellbooks.mixins.json"
 
+[[mixins]]
+config = "nomorespellbooks.compat.mixins.json"
+
 [[dependencies.nomorespellbooks]]
 modId = "neoforge"
 type = "required"

@@ -50,6 +50,12 @@ public final class VirtualSpellbookManager {
 
             CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
                 Optional<ICurioStacksHandler> opt = handler.getStacksHandler(SLOT);
+                NoMoreSpellbooks.LOG.debug(
+                    "VirtualSpellbook sync: player={} installedCount={} ids={} handlerFound={}",
+                    player.getGameProfile().getName(), installed.size(),
+                    installed.stream().map(d -> d.getSpell().getSpellResource() + "@" + d.getLevel())
+                        .toList(),
+                    opt.isPresent());
                 if (opt.isEmpty()) {
                     NoMoreSpellbooks.LOG.warn(
                         "Curios slot '{}' is not present for {} - virtual spellbook not equipped. "

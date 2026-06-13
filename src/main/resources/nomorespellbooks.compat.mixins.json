@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "com.nms.nomorespellbooks.mixin.compat",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [ "IncantationSpellCasterMixin" ],
+  "client": [],
+  "injectors": { "defaultRequire": 0 }
+}
