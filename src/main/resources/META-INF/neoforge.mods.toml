@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "nomorespellbooks"
+version = "1.0.0"
+displayName = "No More Spellbooks : Iron's Spells 'n Spellbooks"
+description = "Learn spells from scrolls and cast them without a spellbook."
+
+[[mixins]]
+config = "nomorespellbooks.mixins.json"
+
+[[dependencies.nomorespellbooks]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.nomorespellbooks]]
+modId = "irons_spellbooks"
+type = "required"
+versionRange = "[3.16,)"
+ordering = "AFTER"
+side = "BOTH"

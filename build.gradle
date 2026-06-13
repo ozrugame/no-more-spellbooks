@@ -1,0 +1,28 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+version = '1.0.0'
+group = project.mod_group
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+    runs { client { client() } }
+    mods { nomorespellbooks { sourceSet sourceSets.main } }
+}
+
+repositories {
+    mavenCentral()
+    flatDir { dirs 'D:/Minecraft/curseforge/Instances/iron spell_spell ui/mods' }
+}
+
+dependencies {
+    compileOnly files(project.irons_jar)
+    compileOnly fileTree(dir: 'D:/Minecraft/curseforge/Instances/iron spell_spell ui/mods',
+        includes: ['curios-*.jar', 'geckolib-*.jar', 'azurelib-*.jar'])
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
