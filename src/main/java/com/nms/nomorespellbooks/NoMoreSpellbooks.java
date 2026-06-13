@@ -17,5 +17,6 @@ public class NoMoreSpellbooks {
 
     public NoMoreSpellbooks(IEventBus modBus) {
         LOG.info("No More Spellbooks initializing");
+        com.nms.nomorespellbooks.data.NmsAttachments.TYPES.register(modBus);
     }
 }
