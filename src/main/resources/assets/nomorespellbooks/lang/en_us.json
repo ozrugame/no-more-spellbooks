@@ -1,0 +1,11 @@
+{
+  "key.categories.nomorespellbooks": "No More Spellbooks",
+  "key.nomorespellbooks.open_codex": "Open Spell Codex",
+  "screen.nomorespellbooks.codex": "Spell Codex",
+  "screen.nomorespellbooks.learn": "Learn Spells",
+  "button.nomorespellbooks.learn": "Learn Spell",
+  "button.nomorespellbooks.uninstall": "Remove",
+  "label.nomorespellbooks.learned": "Learned",
+  "label.nomorespellbooks.installed": "Installed",
+  "gui.back": "Back"
+}

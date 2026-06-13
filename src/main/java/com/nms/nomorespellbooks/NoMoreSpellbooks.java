@@ -28,6 +28,8 @@ public class NoMoreSpellbooks {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(this::registerPayloads);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
+            modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
