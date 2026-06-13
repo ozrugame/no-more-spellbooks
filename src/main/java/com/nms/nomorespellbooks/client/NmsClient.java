@@ -31,5 +31,14 @@ public final class NmsClient {
         while (OPEN_CODEX.consumeClick()) {
             mc.setScreen(new com.nms.nomorespellbooks.client.ui.CodexScreen());
         }
+        // Auto-refresh an open Codex/Learn screen when freshly-synced data arrives, so a single
+        // action shows up immediately instead of needing a second click. NmsClientData stays
+        // dist-safe (no client imports); the rebuild happens here, on the client only.
+        if (com.nms.nomorespellbooks.client.NmsClientData.dirty) {
+            com.nms.nomorespellbooks.client.NmsClientData.dirty = false;
+            if (mc.screen instanceof com.nms.nomorespellbooks.client.ui.NmsRefreshable r) {
+                r.nmsRefresh();
+            }
+        }
     }
 }

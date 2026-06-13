@@ -13,12 +13,14 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public class LearnScreen extends Screen {
+public class LearnScreen extends Screen implements NmsRefreshable {
     private final Screen parent;
     public LearnScreen(Screen parent) {
         super(Component.translatable("screen.nomorespellbooks.learn"));
         this.parent = parent;
     }
+
+    @Override public void nmsRefresh() { this.rebuildWidgets(); }
 
     @Override
     protected void init() {

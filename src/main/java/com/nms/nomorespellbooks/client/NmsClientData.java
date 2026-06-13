@@ -15,10 +15,18 @@ public final class NmsClientData {
     public static final Map<ResourceLocation, Integer> LEARNED = new HashMap<>();
     public static volatile List<InstalledEntry> INSTALLED = List.of();
 
+    /**
+     * Set whenever synced data changes; the client tick handler ({@code NmsClient.onClientTick})
+     * consumes this to rebuild any open Codex/Learn screen so freshly-synced data shows immediately
+     * (fixes the "must click twice to refresh" bug). Kept here as a plain flag so this class stays
+     * dist-safe (no client-only imports); the actual {@code rebuildWidgets} call lives in NmsClient.
+     */
+    public static volatile boolean dirty = false;
+
     public static void onSyncLearned(NmsPayloads.SyncLearned p, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> { LEARNED.clear(); LEARNED.putAll(p.levels()); });
+        ctx.enqueueWork(() -> { LEARNED.clear(); LEARNED.putAll(p.levels()); dirty = true; });
     }
     public static void onSyncInstalled(NmsPayloads.SyncInstalled p, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> INSTALLED = List.copyOf(p.entries()));
+        ctx.enqueueWork(() -> { INSTALLED = List.copyOf(p.entries()); dirty = true; });
     }
 }
