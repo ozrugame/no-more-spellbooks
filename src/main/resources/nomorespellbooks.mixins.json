@@ -3,11 +3,7 @@
   "minVersion": "0.8.5",
   "package": "com.nms.nomorespellbooks.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "SpellSelectionManagerInvoker",
-    "SpellSelectionManagerMixin",
-    "AbstractSpellAttemptCastMixin"
-  ],
+  "mixins": [],
   "client": [],
   "injectors": { "defaultRequire": 1 }
 }

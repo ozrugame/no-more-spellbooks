@@ -24,3 +24,10 @@ type = "required"
 versionRange = "[1.21.1-3.16,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.nomorespellbooks]]
+modId = "curios"
+type = "required"
+versionRange = "[9.5,)"
+ordering = "AFTER"
+side = "BOTH"

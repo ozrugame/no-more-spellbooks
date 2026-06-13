@@ -68,5 +68,9 @@ public final class NmsServerHandler {
         InstalledSpells in = NmsAttachments.installed(player);
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncLearned(l.view()));
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncInstalled(in.entries()));
+        // Re-equip the virtual spellbook so Iron's keybind casting AND addons (incantation, etc.)
+        // that scan equipped spellbooks find the installed loadout. Authoritative: re-applied here
+        // on every install/uninstall/setLevel/learn change and on login.
+        com.nms.nomorespellbooks.curio.VirtualSpellbookManager.sync(player);
     }
 }

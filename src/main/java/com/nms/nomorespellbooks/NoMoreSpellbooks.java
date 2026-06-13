@@ -28,6 +28,8 @@ public class NoMoreSpellbooks {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(this::registerPayloads);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onRespawn);
+        NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
     }
@@ -45,5 +47,15 @@ public class NoMoreSpellbooks {
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp)
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
+    }
+
+    private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.curio.VirtualSpellbookManager.sync(sp);
+    }
+
+    private void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.curio.VirtualSpellbookManager.sync(sp);
     }
 }

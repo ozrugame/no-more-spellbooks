@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "size": 1,
+  "order": 9999,
+  "add_cosmetic": false,
+  "use_native_gui": true,
+  "render_toggle": false,
+  "icon": "curios:slot/empty_curio_slot"
+}
