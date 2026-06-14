@@ -53,10 +53,19 @@ public abstract class IncantationSpellCasterMixin {
         if (cir.getReturnValue() != null) return;            // a real equipped spellbook was found
         if (!(spell instanceof AbstractSpell as)) return;
         ResourceLocation id = as.getSpellResource();
+        // From here, incantation found NO real equipped spellbook for this spell (the failing path).
         var entry = NmsAttachments.installed(player).find(id);
-        if (entry.isEmpty()) return;                          // spell not installed
+        if (entry.isEmpty()) {
+            NoMoreSpellbooks.LOG.info("incantation fallback: no real spellbook AND spell {} is NOT installed "
+                + "-> incantation will report no_spellbook", id);
+            return;
+        }
         List<SpellData> installed = IronsSpellsBridge.installedSpellData(player);
-        if (installed.isEmpty()) return;
+        if (installed.isEmpty()) {
+            NoMoreSpellbooks.LOG.info("incantation fallback: spell {} installed but installedSpellData empty "
+                + "(spell unresolved/disabled server-side?)", id);
+            return;
+        }
         ItemStack book = IronsSpellsBridge.buildVirtualSpellbook(installed);
         try {
             Constructor<?> ctor = Class.forName("com.niko.voicespells.spells.SpellCaster$SlotMatch")
@@ -64,8 +73,10 @@ public abstract class IncantationSpellCasterMixin {
             ctor.setAccessible(true);
             Object match = ctor.newInstance(book, "spellbook", entry.get().level());
             cir.setReturnValue(match);
+            NoMoreSpellbooks.LOG.info("incantation fallback: supplied virtual spellbook for installed spell {} lv {}",
+                id, entry.get().level());
         } catch (Throwable t) {
-            NoMoreSpellbooks.LOG.debug("incantation fallback failed: {}", t.toString());
+            NoMoreSpellbooks.LOG.warn("incantation fallback FAILED to build SlotMatch for {}: {}", id, t.toString());
         }
     }
 }

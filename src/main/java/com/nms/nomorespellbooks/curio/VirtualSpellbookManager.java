@@ -50,7 +50,7 @@ public final class VirtualSpellbookManager {
 
             CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
                 Optional<ICurioStacksHandler> opt = handler.getStacksHandler(SLOT);
-                NoMoreSpellbooks.LOG.debug(
+                NoMoreSpellbooks.LOG.info(
                     "VirtualSpellbook sync: player={} installedCount={} ids={} handlerFound={}",
                     player.getGameProfile().getName(), installed.size(),
                     installed.stream().map(d -> d.getSpell().getSpellResource() + "@" + d.getLevel())
