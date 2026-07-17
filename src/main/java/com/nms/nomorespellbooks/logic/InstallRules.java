@@ -31,4 +31,15 @@ public final class InstallRules {
     public static boolean isScrollLearnable(int currentLearned, int scrollLevel) {
         return scrollLevel > currentLearned;
     }
+
+    /**
+     * Whether a learn is allowed under the learned-spell cap. The cap counts distinct spells, so
+     * raising the level of a spell already known ({@code alreadyKnown}) is always allowed.
+     * {@code maxLearned <= 0} means unlimited.
+     */
+    public static boolean canLearnNew(int learnedCount, int maxLearned, boolean alreadyKnown) {
+        if (alreadyKnown) return true;
+        if (maxLearned <= 0) return true;
+        return learnedCount < maxLearned;
+    }
 }
