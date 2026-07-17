@@ -38,6 +38,69 @@ public final class IronsSpellsBridge {
     public static int spellMin(AbstractSpell s) { return s.getMinLevel(); }
     public static int spellMax(AbstractSpell s) { return s.getMaxLevel(); }
 
+    /**
+     * Builds the rich, Iron's-style description lines for a spell at a given level: the
+     * "Level X (Rarity)" header, the spell's unique effect lines (effect length, damage %, …),
+     * a blank separator, the mana cost + cooldown block, and the school. Mirrors what Iron's shows
+     * on a scroll/spellbook entry. Each lookup is guarded so a single API hiccup never breaks the
+     * whole tooltip. Client-safe (uses Iron's {@code TooltipsUtils}); call only on the client.
+     */
+    public static List<net.minecraft.network.chat.Component> spellTooltip(
+            AbstractSpell spell, int level, @Nullable Player player) {
+        List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
+        if (spell == null) return lines;
+        int lvl = Math.max(1, level);
+
+        // Level X (Rarity)
+        try {
+            lines.add(io.redspace.ironsspellbooks.util.TooltipsUtils
+                .getLevelComponenet(new SpellData(spell, lvl), player));
+        } catch (Throwable t) {
+            net.minecraft.network.chat.MutableComponent c =
+                net.minecraft.network.chat.Component.translatable("tooltip.irons_spellbooks.level", lvl);
+            try { c.append(" (").append(spell.getRarity(lvl).getDisplayName()).append(")"); } catch (Throwable ignored) {}
+            lines.add(c.withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+
+        // Unique effect lines (effect length, +% damage, etc.)
+        try {
+            for (net.minecraft.network.chat.MutableComponent c : spell.getUniqueInfo(lvl, player)) lines.add(c);
+        } catch (Throwable ignored) {}
+
+        // Mana cost + cooldown block.
+        var castType = safeCastType(spell);
+        net.minecraft.network.chat.Style infoStyle = null;
+        try {
+            var mana = io.redspace.ironsspellbooks.util.TooltipsUtils
+                .getManaCostComponent(castType, spell.getManaCost(lvl));
+            infoStyle = mana.getStyle();
+            lines.add(net.minecraft.network.chat.Component.empty());
+            lines.add(mana);
+        } catch (Throwable ignored) {}
+        try {
+            double secs = spell.getSpellCooldown() / 20.0;
+            String s = (secs == Math.rint(secs))
+                ? (long) secs + "s"
+                : String.format(java.util.Locale.ROOT, "%.2f", secs) + "s";
+            var cd = net.minecraft.network.chat.Component.translatable("ui.irons_spellbooks.cooldown", s);
+            if (infoStyle != null) cd.setStyle(infoStyle);
+            lines.add(cd);
+        } catch (Throwable ignored) {}
+
+        // School.
+        try {
+            var school = spell.getSchoolType();
+            if (school != null) lines.add(school.getDisplayName().copy());
+        } catch (Throwable ignored) {}
+
+        return lines;
+    }
+
+    private static io.redspace.ironsspellbooks.api.spells.CastType safeCastType(AbstractSpell spell) {
+        try { return spell.getCastType(); }
+        catch (Throwable t) { return io.redspace.ironsspellbooks.api.spells.CastType.INSTANT; }
+    }
+
     @Nullable
     public static ScrollInfo readScroll(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof io.redspace.ironsspellbooks.item.Scroll)) return null;
@@ -72,6 +135,32 @@ public final class IronsSpellsBridge {
     }
 
     /**
+     * Make Iron's own learned-spell set exactly match the supplied ids. Iron's exposes no
+     * single-spell "forget" call (only {@code learnSpell} and {@code forgetAllSpells}), so an
+     * unlearn is realised by forgetting everything and re-learning whatever the player still has.
+     * Cheap enough for the rare unlearn action and keeps Iron's in lock-step with our data without
+     * reflecting into private fields. Call server side.
+     */
+    public static void reconcileIronsLearned(Player player, java.util.Collection<ResourceLocation> learnedIds) {
+        try {
+            var synced = MagicData.getPlayerMagicData(player).getSyncedData();
+            synced.forgetAllSpells();
+            for (ResourceLocation id : learnedIds) {
+                AbstractSpell s = SpellRegistry.getSpell(id);
+                if (s != null && s != SpellRegistry.none()) synced.learnSpell(s);
+            }
+        } catch (Throwable t) {
+            com.nms.nomorespellbooks.NoMoreSpellbooks.LOG.debug("Could not reconcile Iron's learned: {}", t.toString());
+        }
+    }
+
+    /** Every enabled spell registered with Iron's (empty list if the registry is unavailable). */
+    public static List<AbstractSpell> enabledSpells() {
+        try { return SpellRegistry.getEnabledSpells(); }
+        catch (Throwable t) { return java.util.List.of(); }
+    }
+
+    /**
      * Build a virtual (never-given-to-the-player) spellbook stack pre-loaded with the supplied
      * spells. Used to feed Iron's casting code the player's installed loadout.
      *
@@ -92,6 +181,24 @@ public final class IronsSpellsBridge {
     }
 
     public static SpellData spellData(AbstractSpell spell, int level) { return new SpellData(spell, level); }
+
+    /**
+     * One ink item matching the spell's rarity at the given level, or {@code null} if Iron's cannot
+     * resolve it. Iron's ink is tiered by rarity (Common…Legendary) and has no level of its own, so
+     * the spell's own rarity curve — including Iron's rarity config — decides the tier.
+     */
+    @Nullable
+    public static ItemStack inkForSpellAtLevel(AbstractSpell spell, int level) {
+        try {
+            var rarity = spell.getRarity(Math.max(1, level));
+            var ink = io.redspace.ironsspellbooks.item.InkItem.getInkForRarity(rarity);
+            if (ink == null) return null;
+            return new ItemStack(ink);
+        } catch (Throwable t) {
+            com.nms.nomorespellbooks.NoMoreSpellbooks.LOG.debug("Could not resolve refund ink: {}", t.toString());
+            return null;
+        }
+    }
 
     /** Installed (spell, level) list for a player, skipping unknown/disabled spells. */
     public static List<SpellData> installedSpellData(Player p) {
