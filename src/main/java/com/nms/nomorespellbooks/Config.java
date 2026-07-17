@@ -7,6 +7,7 @@ public final class Config {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.BooleanValue CONSUME_SCROLL;
     private static final ModConfigSpec.IntValue MAX_INSTALLED;
+    private static final ModConfigSpec.BooleanValue REFUND_INK;
 
     // CLIENT
     public static final ModConfigSpec CLIENT_SPEC;
@@ -20,6 +21,10 @@ public final class Config {
                 "Maximum number of spells a player may have installed (equipped) at once.",
                 "Set to 0 for unlimited.")
             .defineInRange("maxInstalledSpells", 0, 0, 256);
+        REFUND_INK = b.comment(
+                "Refund scroll-crafting ink when a spell is unlearned.",
+                "The ink tier is the spell's rarity at half the level it was learned at.")
+            .define("refundInkOnUnlearn", true);
         SPEC = b.build();
 
         ModConfigSpec.Builder c = new ModConfigSpec.Builder();
@@ -33,6 +38,7 @@ public final class Config {
 
     public static boolean consumeScrollOnLearn() { return CONSUME_SCROLL.get(); }
     public static int maxInstalledSpells() { return MAX_INSTALLED.get(); }
+    public static boolean refundInkOnUnlearn() { return REFUND_INK.get(); }
 
     /** Codex UI style; any unexpected value falls back to 0 (default). */
     public static int uiStyle() {

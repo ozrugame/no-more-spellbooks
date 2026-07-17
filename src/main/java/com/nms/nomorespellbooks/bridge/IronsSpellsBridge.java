@@ -182,6 +182,24 @@ public final class IronsSpellsBridge {
 
     public static SpellData spellData(AbstractSpell spell, int level) { return new SpellData(spell, level); }
 
+    /**
+     * One ink item matching the spell's rarity at the given level, or {@code null} if Iron's cannot
+     * resolve it. Iron's ink is tiered by rarity (Common…Legendary) and has no level of its own, so
+     * the spell's own rarity curve — including Iron's rarity config — decides the tier.
+     */
+    @Nullable
+    public static ItemStack inkForSpellAtLevel(AbstractSpell spell, int level) {
+        try {
+            var rarity = spell.getRarity(Math.max(1, level));
+            var ink = io.redspace.ironsspellbooks.item.InkItem.getInkForRarity(rarity);
+            if (ink == null) return null;
+            return new ItemStack(ink);
+        } catch (Throwable t) {
+            com.nms.nomorespellbooks.NoMoreSpellbooks.LOG.debug("Could not resolve refund ink: {}", t.toString());
+            return null;
+        }
+    }
+
     /** Installed (spell, level) list for a player, skipping unknown/disabled spells. */
     public static List<SpellData> installedSpellData(Player p) {
         var out = new java.util.ArrayList<SpellData>();

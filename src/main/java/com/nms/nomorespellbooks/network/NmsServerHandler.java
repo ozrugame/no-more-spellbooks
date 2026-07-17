@@ -5,6 +5,7 @@ import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
 import com.nms.nomorespellbooks.data.InstalledSpells;
 import com.nms.nomorespellbooks.data.LearnedSpells;
 import com.nms.nomorespellbooks.data.NmsAttachments;
+import com.nms.nomorespellbooks.logic.InkRefund;
 import com.nms.nomorespellbooks.logic.InstallRules;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.resources.ResourceLocation;
@@ -115,6 +116,7 @@ public final class NmsServerHandler {
         LearnedSpells learned = NmsAttachments.learned(player);
         int cap = learned.cap(id);
         boolean had = cap > 0;
+        if (had) refundInk(player, id, cap);
         learned.unlearn(id);
         NmsAttachments.installed(player).remove(id);
         return had;
@@ -123,10 +125,26 @@ public final class NmsServerHandler {
     /** Forget every spell and clear the installed loadout. Returns how many were learned. */
     public static int unlearnAllSpells(ServerPlayer player) {
         LearnedSpells learned = NmsAttachments.learned(player);
-        var snapshot = learned.view();
+        var snapshot = learned.view(); // immutable copy: refund before clearing
+        for (var e : snapshot.entrySet()) refundInk(player, e.getKey(), e.getValue());
         learned.clear();
         NmsAttachments.installed(player).clear();
         return snapshot.size();
+    }
+
+    /**
+     * Give back one ink of the tier matching {@code spell.getRarity(halfLevel)}. Goes to the player
+     * whose spell was unlearned, which for an op unlearning someone else is the target, not the
+     * caller. {@code giveItemToPlayer} drops at the player's feet when the inventory is full, so a
+     * full inventory never blocks an unlearn.
+     */
+    private static void refundInk(ServerPlayer player, ResourceLocation id, int learnedLevel) {
+        if (!Config.refundInkOnUnlearn()) return;
+        AbstractSpell spell = IronsSpellsBridge.spell(id);
+        if (spell == null) return;
+        ItemStack ink = IronsSpellsBridge.inkForSpellAtLevel(spell, InkRefund.halfLevel(learnedLevel));
+        if (ink == null || ink.isEmpty()) return;
+        net.neoforged.neoforge.items.ItemHandlerHelper.giveItemToPlayer(player, ink);
     }
 
     /** After unlearning: bring Iron's learned set back in step with ours and re-sync the client. */
