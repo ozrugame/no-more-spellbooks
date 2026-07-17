@@ -46,6 +46,20 @@ public final class NmsPayloads {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    public record UnlearnSpell(ResourceLocation spellId) implements CustomPacketPayload {
+        public static final Type<UnlearnSpell> TYPE = new Type<>(NoMoreSpellbooks.loc("unlearn"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UnlearnSpell> CODEC = StreamCodec.composite(
+            ResourceLocation.STREAM_CODEC, UnlearnSpell::spellId, UnlearnSpell::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record ReorderInstalled(List<ResourceLocation> order) implements CustomPacketPayload {
+        public static final Type<ReorderInstalled> TYPE = new Type<>(NoMoreSpellbooks.loc("reorder_installed"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, ReorderInstalled> CODEC = StreamCodec.composite(
+            ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()), ReorderInstalled::order, ReorderInstalled::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     public record SyncLearned(Map<ResourceLocation, Integer> levels) implements CustomPacketPayload {
         public static final Type<SyncLearned> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_learned"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncLearned> CODEC = StreamCodec.composite(

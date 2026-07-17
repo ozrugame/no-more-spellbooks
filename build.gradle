@@ -2,9 +2,15 @@ plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.141'
 }
-version = '1.0.0'
+version = '1.2.0'
 group = project.mod_group
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// CurseForge/Modrinth-style release file name: nomorespellbooks-1.0.0-neoforge+1.21.1.jar
+base { archivesName = project.mod_id }
+tasks.named('jar') {
+    archiveVersion = "${project.mod_version}-neoforge+${project.minecraft_version}"
+}
 
 neoForge {
     version = project.neo_version
@@ -14,13 +20,11 @@ neoForge {
 
 repositories {
     mavenCentral()
-    flatDir { dirs 'D:/Minecraft/curseforge/Instances/iron spell_spell ui/mods' }
 }
 
 dependencies {
-    compileOnly files(project.irons_jar)
-    compileOnly fileTree(dir: 'D:/Minecraft/curseforge/Instances/iron spell_spell ui/mods',
-        includes: ['curios-*.jar', 'geckolib-*.jar', 'azurelib-*.jar'])
+    // Iron's Spells + Curios + GeckoLib for compile only, from the local libs/ folder.
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

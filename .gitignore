@@ -5,3 +5,5 @@ run/
 *.project
 .idea/
 *.iml
+libs/
+.superpowers/

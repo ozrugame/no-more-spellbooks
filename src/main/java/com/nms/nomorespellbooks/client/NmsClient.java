@@ -29,7 +29,7 @@ public final class NmsClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         while (OPEN_CODEX.consumeClick()) {
-            mc.setScreen(new com.nms.nomorespellbooks.client.ui.CodexScreen());
+            mc.setScreen(openCodex());
         }
         // Auto-refresh an open Codex/Learn screen when freshly-synced data arrives, so a single
         // action shows up immediately instead of needing a second click. NmsClientData stays
@@ -40,5 +40,12 @@ public final class NmsClient {
                 r.nmsRefresh();
             }
         }
+    }
+
+    /** Pick the codex screen from the uiStyle client config (0 = Tensura, 1 = book). */
+    private static net.minecraft.client.gui.screens.Screen openCodex() {
+        return com.nms.nomorespellbooks.Config.uiStyle() == 1
+            ? new com.nms.nomorespellbooks.client.ui.BookCodexScreen()
+            : new com.nms.nomorespellbooks.client.ui.CodexScreen();
     }
 }
