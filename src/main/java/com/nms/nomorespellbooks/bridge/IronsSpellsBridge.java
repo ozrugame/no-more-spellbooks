@@ -39,6 +39,47 @@ public final class IronsSpellsBridge {
     public static int spellMax(AbstractSpell s) { return s.getMaxLevel(); }
 
     /**
+     * Whether this spell has to be unlocked through some other mechanic before it may be learned at
+     * all — the Eldritch spells (unlocked by researching an Eldritch Manuscript) and anything else
+     * gated the same way.
+     *
+     * <p>Deliberately asks the Iron's API rather than testing for {@code AbstractEldritchSpell} or a
+     * hard-coded id list: {@code requiresLearning()} is the base-class hook, returning
+     * {@code getSchoolType().requiresLearning} by default and overridden to {@code true} by
+     * {@code AbstractEldritchSpell}. Any addon spell — or any addon school — that opts into unlocking
+     * therefore gets gated here for free, with no per-addon support needed.</p>
+     */
+    public static boolean requiresUnlock(AbstractSpell s) {
+        try { return s.requiresLearning(); }
+        catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Whether {@code player} has unlocked {@code s}. Iron's records the unlock in the same synced
+     * learned-spell set that {@link #markIronsLearned} writes to, and {@code AbstractSpell.isLearned}
+     * reads it from the correct side automatically (client cache or server magic data).
+     */
+    public static boolean isUnlocked(AbstractSpell s, @Nullable Player player) {
+        if (player == null) return false;
+        try { return s.isLearned(player); }
+        catch (Throwable t) { return true; } // never lock a spell out because of an API hiccup
+    }
+
+    /** True when the spell needs unlocking and this player has not unlocked it yet. */
+    public static boolean isLockedFor(AbstractSpell s, @Nullable Player player) {
+        return requiresUnlock(s) && !isUnlocked(s, player);
+    }
+
+    /** Iron's own "you have not unlocked this" message, for the codex tooltip and the chat refusal. */
+    public static net.minecraft.network.chat.Component lockedMessage(AbstractSpell s) {
+        try {
+            var c = s.getLockedMessage();
+            if (c != null) return c;
+        } catch (Throwable ignored) {}
+        return net.minecraft.network.chat.Component.translatable("ui.irons_spellbooks.unlearned_error");
+    }
+
+    /**
      * Builds the rich, Iron's-style description lines for a spell at a given level: the
      * "Level X (Rarity)" header, the spell's unique effect lines (effect length, damage %, …),
      * a blank separator, the mana cost + cooldown block, and the school. Mirrors what Iron's shows
@@ -135,16 +176,29 @@ public final class IronsSpellsBridge {
     }
 
     /**
-     * Make Iron's own learned-spell set exactly match the supplied ids. Iron's exposes no
-     * single-spell "forget" call (only {@code learnSpell} and {@code forgetAllSpells}), so an
-     * unlearn is realised by forgetting everything and re-learning whatever the player still has.
-     * Cheap enough for the rare unlearn action and keeps Iron's in lock-step with our data without
-     * reflecting into private fields. Call server side.
+     * Make Iron's own learned-spell set match the supplied ids, plus every unlock the player has
+     * earned elsewhere. Iron's exposes no single-spell "forget" call (only {@code learnSpell} and
+     * {@code forgetAllSpells}), so an unlearn is realised by forgetting everything and re-learning
+     * whatever the player still has. Cheap enough for the rare unlearn action and keeps Iron's in
+     * lock-step with our data without reflecting into private fields. Call server side.
+     *
+     * <p>Iron's stores unlocks (Eldritch research and anything else behind
+     * {@code requiresLearning()}) in that same set, so a blind wipe would silently destroy research
+     * the player paid for — and, now that learning is gated on the unlock, would lock them out of a
+     * spell permanently. Unlock-requiring spells that are currently marked learned are therefore
+     * carried across the wipe regardless of whether our own store still lists them.</p>
      */
     public static void reconcileIronsLearned(Player player, java.util.Collection<ResourceLocation> learnedIds) {
         try {
             var synced = MagicData.getPlayerMagicData(player).getSyncedData();
+
+            List<AbstractSpell> unlocks = new java.util.ArrayList<>();
+            for (AbstractSpell s : enabledSpells()) {
+                if (requiresUnlock(s) && synced.isSpellLearned(s)) unlocks.add(s);
+            }
+
             synced.forgetAllSpells();
+            for (AbstractSpell s : unlocks) synced.learnSpell(s);
             for (ResourceLocation id : learnedIds) {
                 AbstractSpell s = SpellRegistry.getSpell(id);
                 if (s != null && s != SpellRegistry.none()) synced.learnSpell(s);
