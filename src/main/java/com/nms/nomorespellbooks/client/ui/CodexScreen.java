@@ -1,8 +1,10 @@
 package com.nms.nomorespellbooks.client.ui;
 
 import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
+import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.client.ui.CodexController.Row;
 import com.nms.nomorespellbooks.client.ui.CodexController.Tab;
+import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.logic.InstallRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -147,6 +149,14 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         g.fill(left + 1, top + 1, left + WIN_W - 1, top + 16, Palette.INNER_FILL);
         g.drawCenteredString(this.font, this.title, left + WIN_W / 2, top + 5, Palette.TEXT_HEADER);
 
+        // Loadout usage against the nmsMaxInstalledSpells game rule (hidden when unlimited).
+        int cap = NmsClientData.maxInstalled;
+        if (cap > 0) {
+            String usage = NmsClientData.INSTALLED.size() + "/" + cap;
+            g.drawString(this.font, usage, left + WIN_W - 6 - this.font.width(usage), top + 5,
+                NmsClientData.INSTALLED.size() >= cap ? Palette.DISABLED : Palette.TEXT_SECOND, false);
+        }
+
         Palette.innerPanel(g, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2);
         Palette.innerPanel(g, listX, listY, listW, listH);
 
@@ -202,8 +212,15 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         } catch (Throwable ignored) {}
 
         int textX = iconX + ICON + 4;
-        g.drawString(this.font, row.name(), textX, y + 3, Palette.TEXT_HEADER, false);
-        g.drawString(this.font, row.detail(), textX, y + 12, Palette.TEXT_SECOND, false);
+        int nameColour = row.locked() ? Palette.DISABLED : Palette.TEXT_HEADER;
+        g.drawString(this.font, row.name(), textX, y + 3, nameColour, false);
+
+        SpellTask task = CodexController.taskFor(row, controller.tab());
+        if (task != null) {
+            renderProgress(g, textX, y + 13, controlsLeft(row, x, w) - textX - 4, task);
+        } else {
+            g.drawString(this.font, row.detail(), textX, y + 12, Palette.TEXT_SECOND, false);
+        }
 
         for (Ctrl c : controlsFor(row, x, y, w)) {
             boolean ch = mx >= c.x && mx <= c.x + c.w && my >= c.y && my <= c.y + c.h
@@ -218,12 +235,57 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         }
     }
 
+    /** Thin bar + remaining time, drawn in place of the detail line while a row is being researched. */
+    private void renderProgress(GuiGraphics g, int x, int y, int w, SpellTask task) {
+        String label = CodexController.formatTicks(task.ticksLeft()) + " left";
+        int labelW = this.font.width(label) + 4;
+        int barW = Math.max(8, w - labelW);
+        int filled = (int) (barW * task.progress());
+        g.fill(x, y, x + barW, y + 4, Palette.BTN_FILL_DISABLED);
+        if (filled > 0) g.fill(x, y, x + filled, y + 4, Palette.TEXT_HEADER);
+        Palette.outline(g, x, y, barW, 4, Palette.SUB_BORDER);
+        g.drawString(this.font, label, x + barW + 4, y - 1, Palette.TEXT_SECOND, false);
+    }
+
     private record Ctrl(int x, int y, int w, int h, String label, boolean enabled, Runnable action) {}
+
+    /** Left edge of the control cluster, so the name/progress area knows where to stop. */
+    private int controlsLeft(Row row, int x, int w) {
+        int right = x + w - 2;
+        if (CodexController.taskFor(row, controller.tab()) != null) {
+            return right - (this.font.width("Cancel") + 8);
+        }
+        return switch (controller.tab()) {
+            case INSTALLED -> right - (this.font.width("Remove") + 8) - 4 - 14 - 2 - 14;
+            case LEARNED -> right - installLabelWidth(row) - 4 - (this.font.width("Unlearn") + 8);
+            case LEARN -> right - (this.font.width(learnLabel(row)) + 10);
+        };
+    }
+
+    private String learnLabel(Row row) {
+        if (row.locked()) return "Locked";
+        return row.ticks() > 0 ? "Learn " + CodexController.formatTicks(row.ticks()) : "Learn";
+    }
+
+    private String installLabel(Row row) {
+        return row.ticks() > 0 ? "Install " + CodexController.formatTicks(row.ticks()) : "Install";
+    }
+
+    private int installLabelWidth(Row row) { return this.font.width(installLabel(row)) + 10; }
 
     private List<Ctrl> controlsFor(Row row, int x, int y, int w) {
         List<Ctrl> out = new ArrayList<>();
         int cy = y + (ROW_H - 14) / 2;
         int right = x + w - 2;
+
+        // While this row is being researched the only sensible action is to abandon it.
+        SpellTask task = CodexController.taskFor(row, controller.tab());
+        if (task != null) {
+            int cw = this.font.width("Cancel") + 8;
+            out.add(new Ctrl(right - cw, cy, cw, 14, "Cancel", true, controller::cancelTask));
+            return out;
+        }
+
         switch (controller.tab()) {
             case INSTALLED -> {
                 int effCap = InstallRules.effectiveCap(row.max(), row.cap());
@@ -248,9 +310,11 @@ public class CodexScreen extends Screen implements NmsRefreshable {
             case LEARNED -> {
                 int lo = Math.max(1, row.min());
                 int lvl = InstallRules.clampLevel(row.cap(), lo, row.max(), row.cap());
-                int btnW = this.font.width("Install") + 10;
+                String label = installLabel(row);
+                int btnW = installLabelWidth(row);
                 int btnX = right - btnW;
-                out.add(new Ctrl(btnX, cy, btnW, 14, "Install", true,
+                // One task at a time: with research already running, a second Install would be refused.
+                out.add(new Ctrl(btnX, cy, btnW, 14, label, !CodexController.busy(),
                     () -> controller.install(row.id(), lvl)));
                 int unW = this.font.width("Unlearn") + 8;
                 int unX = btnX - 4 - unW;
@@ -258,12 +322,14 @@ public class CodexScreen extends Screen implements NmsRefreshable {
                     () -> controller.unlearn(row.id())));
             }
             case LEARN -> {
-                int btnW = this.font.width("Learn") + 10;
+                String label = learnLabel(row);
+                int btnW = this.font.width(label) + 10;
                 int btnX = right - btnW;
                 final int slot = row.inventorySlot();
                 final ResourceLocation id = row.id();
                 final int level = row.level();
-                out.add(new Ctrl(btnX, cy, btnW, 14, "Learn", true,
+                boolean enabled = !row.locked() && !CodexController.busy();
+                out.add(new Ctrl(btnX, cy, btnW, 14, label, enabled,
                     () -> controller.learn(slot, id, level)));
             }
         }
@@ -292,6 +358,10 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal(row.name()));
         Player player = player();
+        if (row.locked()) {
+            lines.add(IronsSpellsBridge.lockedMessage(row.spell())
+                .copy().withStyle(net.minecraft.ChatFormatting.RED));
+        }
         lines.addAll(IronsSpellsBridge.spellTooltip(row.spell(), Math.max(1, row.level()), player));
         if (!lines.isEmpty()) {
             g.renderComponentTooltip(this.font, lines, mx, my);
