@@ -31,6 +31,9 @@ public final class NmsClient {
         while (OPEN_CODEX.consumeClick()) {
             mc.setScreen(openCodex());
         }
+        // Progress is animated locally; the codex reads the countdown live while rendering, so this
+        // deliberately does not mark the client data dirty.
+        com.nms.nomorespellbooks.client.NmsClientData.tickTask();
         // Auto-refresh an open Codex/Learn screen when freshly-synced data arrives, so a single
         // action shows up immediately instead of needing a second click. NmsClientData stays
         // dist-safe (no client imports); the rebuild happens here, on the client only.

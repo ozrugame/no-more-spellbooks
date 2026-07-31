@@ -54,6 +54,8 @@ public class NoMoreSpellbooks {
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.CODEC,  com.nms.nomorespellbooks.client.NmsClientData::onSyncLearned);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.TYPE,com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.CODEC,com.nms.nomorespellbooks.client.NmsClientData::onSyncInstalled);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::cancelTask);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.CODEC,     com.nms.nomorespellbooks.client.NmsClientData::onSyncTask);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncSettings);
     }
 
     private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) {
