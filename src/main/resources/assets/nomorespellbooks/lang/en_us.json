@@ -7,5 +7,18 @@
   "button.nomorespellbooks.uninstall": "Remove",
   "label.nomorespellbooks.learned": "Learned",
   "label.nomorespellbooks.installed": "Installed",
-  "gui.back": "Back"
+  "gui.back": "Back",
+
+  "gamerule.nmsSpellLearnTakesTime": "Learning a spell takes time",
+  "gamerule.nmsSpellLearnTakesTime.description": "When on, learning a spell from a scroll starts timed research instead of granting it instantly.",
+  "gamerule.nmsSpellLearnTimeTicks": "Spell learn time (ticks)",
+  "gamerule.nmsSpellLearnTimeTicks.description": "Research ticks to learn a level 1 spell, for spells the datapack learn-time table does not list.",
+  "gamerule.nmsSpellLearnTimeTicksPerLevel": "Spell learn time per level (ticks)",
+  "gamerule.nmsSpellLearnTimeTicksPerLevel.description": "Extra research ticks for each spell level above 1.",
+  "gamerule.nmsSpellInstallTakesTime": "Installing a spell takes time",
+  "gamerule.nmsSpellInstallTakesTime.description": "When on, adding a spell to the installed loadout takes time instead of applying instantly.",
+  "gamerule.nmsSpellInstallTimeTicks": "Spell install time (ticks)",
+  "gamerule.nmsSpellInstallTimeTicks.description": "Ticks needed to install a spell into the loadout.",
+  "gamerule.nmsMaxInstalledSpells": "Maximum installed spells",
+  "gamerule.nmsMaxInstalledSpells.description": "How many spells may be installed at once. 0 means unlimited."
 }

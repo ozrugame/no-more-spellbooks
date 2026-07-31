@@ -28,6 +28,7 @@ public class NoMoreSpellbooks {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
         modBus.addListener(this::registerPayloads);
+        modBus.addListener(this::commonSetup);
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.command.NmsCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
@@ -49,6 +50,13 @@ public class NoMoreSpellbooks {
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.ReorderInstalled.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.ReorderInstalled.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::reorder);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.CODEC,  com.nms.nomorespellbooks.client.NmsClientData::onSyncLearned);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.TYPE,com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.CODEC,com.nms.nomorespellbooks.client.NmsClientData::onSyncInstalled);
+    }
+
+    private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) {
+        // Game rules must be registered before any level is loaded, since a save's rule set is built
+        // from whatever is registered at that point. enqueueWork because NeoForge runs mod setup in
+        // parallel and the GameRules backing map is not concurrent.
+        e.enqueueWork(com.nms.nomorespellbooks.world.NmsGameRules::register);
     }
 
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
