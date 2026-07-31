@@ -36,6 +36,7 @@ public class NoMoreSpellbooks {
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
         // spells cast without any spellbook item or Curios slot — same approach as the 1.20.1 build.
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.event.SpellSelectionHandler::onSpellSelection);
+        NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
     }
@@ -57,6 +58,10 @@ public class NoMoreSpellbooks {
         // from whatever is registered at that point. enqueueWork because NeoForge runs mod setup in
         // parallel and the GameRules backing map is not concurrent.
         e.enqueueWork(com.nms.nomorespellbooks.world.NmsGameRules::register);
+    }
+
+    private void onAddReloadListener(net.neoforged.neoforge.event.AddReloadListenerEvent e) {
+        e.addListener(new com.nms.nomorespellbooks.data.SpellTimesReload());
     }
 
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
