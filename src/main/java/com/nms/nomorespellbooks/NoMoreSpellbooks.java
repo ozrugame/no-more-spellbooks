@@ -38,6 +38,7 @@ public class NoMoreSpellbooks {
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.event.SpellSelectionHandler::onSpellSelection);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener(this::onDatapackSync);
+        NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.event.SpellTaskHandler::onPlayerTick);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
     }

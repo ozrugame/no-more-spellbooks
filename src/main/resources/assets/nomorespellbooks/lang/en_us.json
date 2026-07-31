@@ -20,5 +20,15 @@
   "gamerule.nmsSpellInstallTimeTicks": "Spell install time (ticks)",
   "gamerule.nmsSpellInstallTimeTicks.description": "Ticks needed to install a spell into the loadout.",
   "gamerule.nmsMaxInstalledSpells": "Maximum installed spells",
-  "gamerule.nmsMaxInstalledSpells.description": "How many spells may be installed at once. 0 means unlimited."
+  "gamerule.nmsMaxInstalledSpells.description": "How many spells may be installed at once. 0 means unlimited.",
+
+  "message.nomorespellbooks.learn_started": "Studying %s — %s remaining.",
+  "message.nomorespellbooks.learn_finished": "Learned %s.",
+  "message.nomorespellbooks.install_started": "Installing %s — %s remaining.",
+  "message.nomorespellbooks.install_finished": "Installed %s.",
+  "message.nomorespellbooks.task_busy": "You are already busy with %s.",
+  "message.nomorespellbooks.task_cancelled": "Research abandoned.",
+  "message.nomorespellbooks.task_aborted": "Research on %s was interrupted.",
+  "message.nomorespellbooks.install_cap": "You can only have %s spells installed at once.",
+  "message.nomorespellbooks.use_codex": "Learning takes time in this world — study the scroll from the Spell Codex."
 }
