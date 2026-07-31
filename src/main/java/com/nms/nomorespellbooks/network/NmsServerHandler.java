@@ -69,6 +69,19 @@ public final class NmsServerHandler {
         });
     }
 
+    /** Abandon the running task, if any. Elapsed research is forfeit. */
+    public static void cancelTask(NmsPayloads.CancelTask p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            var store = NmsAttachments.task(player);
+            if (store.isEmpty()) return;
+            store.clear();
+            player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("message.nomorespellbooks.task_cancelled"), true);
+            syncTo(player);
+        });
+    }
+
     // ---- mutators shared by the UI payloads and the commands (no sync; caller syncs) ----
 
     /**

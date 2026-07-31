@@ -37,6 +37,7 @@ public class NoMoreSpellbooks {
         // spells cast without any spellbook item or Curios slot — same approach as the 1.20.1 build.
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.event.SpellSelectionHandler::onSpellSelection);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
+        NeoForge.EVENT_BUS.addListener(this::onDatapackSync);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
     }
@@ -51,6 +52,7 @@ public class NoMoreSpellbooks {
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.ReorderInstalled.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.ReorderInstalled.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::reorder);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.SyncLearned.CODEC,  com.nms.nomorespellbooks.client.NmsClientData::onSyncLearned);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.TYPE,com.nms.nomorespellbooks.network.NmsPayloads.SyncInstalled.CODEC,com.nms.nomorespellbooks.client.NmsClientData::onSyncInstalled);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::cancelTask);
     }
 
     private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) {
@@ -64,9 +66,16 @@ public class NoMoreSpellbooks {
         e.addListener(new com.nms.nomorespellbooks.data.SpellTimesReload());
     }
 
+    /** Fires on login and on {@code /reload}: push the world's timing rules + learn-time table. */
+    private void onDatapackSync(net.neoforged.neoforge.event.OnDatapackSyncEvent e) {
+        e.getRelevantPlayers().forEach(com.nms.nomorespellbooks.network.NmsSettings::sendTo);
+    }
+
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer sp)
+        if (e.getEntity() instanceof ServerPlayer sp) {
+            com.nms.nomorespellbooks.network.NmsSettings.sendTo(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
+        }
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {

@@ -109,9 +109,9 @@ public final class NmsGameRules {
 
     /**
      * Push the settings snapshot to every connected player, so a {@code /gamerule} edit reaches an
-     * open codex. Wired to the payload in the networking task.
+     * open codex.
      */
     public static void broadcast(@Nullable MinecraftServer server) {
-        if (server == null) return;
+        com.nms.nomorespellbooks.network.NmsSettings.sendToAll(server);
     }
 }

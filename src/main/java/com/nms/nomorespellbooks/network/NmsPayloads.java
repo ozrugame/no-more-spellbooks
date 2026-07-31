@@ -2,6 +2,8 @@ package com.nms.nomorespellbooks.network;
 
 import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellTask;
+import com.nms.nomorespellbooks.data.SpellTimes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class NmsPayloads {
     private NmsPayloads() {}
@@ -72,6 +75,59 @@ public final class NmsPayloads {
         public static final Type<SyncInstalled> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_installed"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncInstalled> CODEC = StreamCodec.composite(
             InstalledEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), SyncInstalled::entries, SyncInstalled::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Abandon the in-progress learn/install task, forfeiting the elapsed research. */
+    public record CancelTask() implements CustomPacketPayload {
+        public static final Type<CancelTask> TYPE = new Type<>(NoMoreSpellbooks.loc("cancel_task"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CancelTask> CODEC =
+            StreamCodec.unit(new CancelTask());
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /**
+     * The player's in-progress task. {@code Optional} rather than a nullable field: {@code StreamCodec}
+     * has no null handling and would fail to encode when no task is running, which is the common case.
+     */
+    public record SyncTask(Optional<SpellTask> task) implements CustomPacketPayload {
+        public static final Type<SyncTask> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_task"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncTask> CODEC = StreamCodec.composite(
+            ByteBufCodecs.optional(SpellTask.STREAM_CODEC), SyncTask::task, SyncTask::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /**
+     * The world's timing settings plus the datapack learn-time table, so the codex can price a
+     * "Learn" before the player commits to it. Both live server side only (game rules and datapacks),
+     * hence the explicit sync on login, on {@code /reload}, and on any {@code /gamerule} change.
+     *
+     * <p>Hand-written codec: {@code StreamCodec.composite} accepts at most six components on 1.21.1
+     * and this record has seven.</p>
+     */
+    public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
+                               boolean installTakesTime, int installTicks, int maxInstalled,
+                               Map<ResourceLocation, SpellTimes.Entry> times) implements CustomPacketPayload {
+        public static final Type<SyncSettings> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_settings"));
+
+        private static final StreamCodec<RegistryFriendlyByteBuf, Map<ResourceLocation, SpellTimes.Entry>> TIMES =
+            ByteBufCodecs.map(HashMap::new, ResourceLocation.STREAM_CODEC, SpellTimes.Entry.STREAM_CODEC);
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncSettings> CODEC = StreamCodec.of(
+            (buf, v) -> {
+                buf.writeBoolean(v.learnTakesTime());
+                buf.writeVarInt(v.learnBaseTicks());
+                buf.writeVarInt(v.learnTicksPerLevel());
+                buf.writeBoolean(v.installTakesTime());
+                buf.writeVarInt(v.installTicks());
+                buf.writeVarInt(v.maxInstalled());
+                TIMES.encode(buf, v.times());
+            },
+            buf -> new SyncSettings(
+                buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+                buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+                TIMES.decode(buf)));
+
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 }

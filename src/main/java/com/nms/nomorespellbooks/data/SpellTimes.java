@@ -3,6 +3,9 @@ package com.nms.nomorespellbooks.data;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.nms.nomorespellbooks.logic.LearnTime;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashMap;
@@ -32,6 +35,12 @@ public final class SpellTimes {
             Codec.INT.optionalFieldOf("base_ticks", INHERIT).forGetter(Entry::baseTicks),
             Codec.INT.optionalFieldOf("ticks_per_level", INHERIT).forGetter(Entry::ticksPerLevel)
         ).apply(i, Entry::new));
+
+        /** {@code ByteBufCodecs.INT}, not VAR_INT: both fields may be {@code INHERIT} (-1). */
+        public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.INT, Entry::baseTicks,
+            ByteBufCodecs.INT, Entry::ticksPerLevel,
+            Entry::new);
 
         public static final Entry INHERIT_ALL = new Entry(INHERIT, INHERIT);
     }
