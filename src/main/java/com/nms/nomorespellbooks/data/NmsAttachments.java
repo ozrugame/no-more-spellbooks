@@ -25,8 +25,21 @@ public final class NmsAttachments {
             .copyOnDeath()
             .build());
 
+    public static final Supplier<AttachmentType<ActiveTask>> TASK =
+        TYPES.register("active_task", () -> AttachmentType
+            .<ActiveTask>builder((Supplier<ActiveTask>) ActiveTask::new)
+            .serialize(ActiveTask.CODEC)
+            .copyOnDeath()
+            .build());
+
     public static LearnedSpells learned(Player p) { return p.getData(LEARNED.get()); }
     public static InstalledSpells installed(Player p) { return p.getData(INSTALLED.get()); }
+
+    /**
+     * The player's in-progress learn/install task, when the world's game rules make those take time.
+     * Persisted like the other stores, so research survives a logout.
+     */
+    public static ActiveTask task(Player p) { return p.getData(TASK.get()); }
 
     private NmsAttachments() {}
 }
