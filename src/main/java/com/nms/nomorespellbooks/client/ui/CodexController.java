@@ -3,6 +3,7 @@ package com.nms.nomorespellbooks.client.ui;
 import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
 import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.logic.InstallRules;
 import com.nms.nomorespellbooks.network.NmsPayloads;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -28,9 +29,16 @@ public final class CodexController {
 
     public enum Tab { INSTALLED, LEARNED, LEARN }
 
-    /** A flattened, filtered spell row ready to draw. */
+    /**
+     * A flattened, filtered spell row ready to draw.
+     *
+     * @param locked spell needs an unlock (Eldritch research or an addon's equivalent) the player has
+     *               not earned, so it cannot be learned yet
+     * @param ticks  research cost of this row's action in ticks, 0 when the action is instant
+     */
     public record Row(ResourceLocation id, AbstractSpell spell, String name, String detail,
-                      int level, int min, int max, int cap, int inventorySlot) {}
+                      int level, int min, int max, int cap, int inventorySlot,
+                      boolean locked, int ticks) {}
 
     private Tab tab = Tab.INSTALLED;
     private final List<Row> rows = new ArrayList<>();
@@ -77,7 +85,7 @@ public final class CodexController {
             String name = nameOf(spell, id, player);
             if (!matches(q, name)) continue;
             rows.add(new Row(id, spell, name, "Lv " + e.level() + " / " + effCap,
-                e.level(), min, max, cap, -1));
+                e.level(), min, max, cap, -1, false, 0));
         }
     }
 
@@ -94,7 +102,9 @@ public final class CodexController {
             int effCap = InstallRules.effectiveCap(max, cap);
             String name = nameOf(spell, id, player);
             if (!matches(q, name)) continue;
-            rows.add(new Row(id, spell, name, "max Lv " + effCap, effCap, min, max, cap, -1));
+            int ticks = NmsClientData.installTicksFor();
+            String detail = "max Lv " + effCap + (ticks > 0 ? "  ·  install " + formatTicks(ticks) : "");
+            rows.add(new Row(id, spell, name, detail, effCap, min, max, cap, -1, false, ticks));
         }
     }
 
@@ -111,10 +121,34 @@ public final class CodexController {
             if (spell == null) continue;
             String name = nameOf(spell, info.spellId(), player);
             if (!matches(q, name)) continue;
-            rows.add(new Row(info.spellId(), spell, name, "Scroll Lv " + info.level(),
-                info.level(), 0, 0, 0, slot));
+            // Locked spells stay listed rather than vanishing, so holding an Eldritch scroll you have
+            // not researched yet reads as "not yet" instead of "this scroll does nothing".
+            boolean locked = IronsSpellsBridge.isLockedFor(spell, player);
+            int ticks = locked ? 0 : NmsClientData.learnTicksFor(info.spellId(), info.level());
+            String detail = locked
+                ? "Locked · research required"
+                : "Scroll Lv " + info.level() + (ticks > 0 ? "  ·  " + formatTicks(ticks) : "");
+            rows.add(new Row(info.spellId(), spell, name, detail,
+                info.level(), 0, 0, 0, slot, locked, ticks));
         }
     }
+
+    /** Ticks as {@code m:ss} (or {@code Ns} under a minute), matching the server's chat messages. */
+    public static String formatTicks(int ticks) {
+        int seconds = Math.max(0, ticks) / 20;
+        return seconds < 60 ? seconds + "s" : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    /** The row's in-progress task, or null when this row is not what the player is researching. */
+    public static SpellTask taskFor(Row row, Tab tab) {
+        SpellTask t = NmsClientData.task;
+        if (t == null || !t.spellId().equals(row.id())) return null;
+        SpellTask.Kind want = tab == Tab.LEARN ? SpellTask.Kind.LEARN : SpellTask.Kind.INSTALL;
+        return t.kind() == want ? t : null;
+    }
+
+    /** True when a task is running, so other learn/install buttons should read as unavailable. */
+    public static boolean busy() { return NmsClientData.task != null; }
 
     // ---- actions --------------------------------------------------------
 
@@ -125,6 +159,7 @@ public final class CodexController {
     public void setLevel(ResourceLocation id, int level) { toServer(new NmsPayloads.SetLevel(id, level)); }
     public void learn(int slot, ResourceLocation id, int level) { toServer(new NmsPayloads.LearnSpell(slot, id, level)); }
     public void unlearn(ResourceLocation id) { toServer(new NmsPayloads.UnlearnSpell(id)); }
+    public void cancelTask() { toServer(new NmsPayloads.CancelTask()); }
 
     /** Move the visible row {@code from} to insertion {@code gap}; optimistic local + server sync. */
     public void applyReorder(int from, int gap) {
