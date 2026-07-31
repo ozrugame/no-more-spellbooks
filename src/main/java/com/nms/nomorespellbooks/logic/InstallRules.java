@@ -33,13 +33,18 @@ public final class InstallRules {
     }
 
     /**
-     * Whether a learn is allowed under the learned-spell cap. The cap counts distinct spells, so
-     * raising the level of a spell already known ({@code alreadyKnown}) is always allowed.
-     * {@code maxLearned <= 0} means unlimited.
+     * A scroll may be learned only when the spell is unlocked (see
+     * {@code IronsSpellsBridge.isLockedFor}) and it beats what the player already knows.
      */
-    public static boolean canLearnNew(int learnedCount, int maxLearned, boolean alreadyKnown) {
-        if (alreadyKnown) return true;
-        if (maxLearned <= 0) return true;
-        return learnedCount < maxLearned;
+    public static boolean isLearnable(boolean locked, int currentLearned, int scrollLevel) {
+        return !locked && isScrollLearnable(currentLearned, scrollLevel);
+    }
+
+    /**
+     * Whether installing this spell keeps the loadout within its cap. A spell already installed always
+     * fits (changing its level must never be blocked), and {@code max <= 0} means unlimited.
+     */
+    public static boolean fitsInstallCap(int max, int installedCount, boolean alreadyInstalled) {
+        return alreadyInstalled || max <= 0 || installedCount < max;
     }
 }

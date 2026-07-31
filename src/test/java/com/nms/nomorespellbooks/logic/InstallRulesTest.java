@@ -39,26 +39,40 @@ class InstallRulesTest {
     }
 
     @Test
-    void canLearnNew_unlimitedWhenMaxIsZeroOrLess() {
-        assertTrue(InstallRules.canLearnNew(999, 0, false));
-        assertTrue(InstallRules.canLearnNew(999, -1, false));
+    void isLearnable_lockedSpellIsNeverLearnable() {
+        assertFalse(InstallRules.isLearnable(true, 0, 5));   // even a big upgrade
+        assertFalse(InstallRules.isLearnable(true, 4, 5));
     }
 
     @Test
-    void canLearnNew_rejectsNewSpellAtCap() {
-        assertFalse(InstallRules.canLearnNew(20, 20, false));
-        assertFalse(InstallRules.canLearnNew(21, 20, false)); // over cap, still rejected
+    void isLearnable_unlockedSpellFollowsTheScrollRule() {
+        assertTrue(InstallRules.isLearnable(false, 0, 1));   // new spell
+        assertTrue(InstallRules.isLearnable(false, 2, 3));   // strict upgrade
+        assertFalse(InstallRules.isLearnable(false, 3, 3));  // same level
+        assertFalse(InstallRules.isLearnable(false, 4, 3));  // downgrade
     }
 
     @Test
-    void canLearnNew_allowsKnownSpellAtCap() {
-        // Upgrading the level of a spell already known does not consume a quota slot.
-        assertTrue(InstallRules.canLearnNew(20, 20, true));
+    void fitsInstallCap_alreadyInstalledAlwaysFits() {
+        assertTrue(InstallRules.fitsInstallCap(3, 3, true));  // at cap, but re-levelling
+        assertTrue(InstallRules.fitsInstallCap(1, 9, true));  // over cap, still allowed
     }
 
     @Test
-    void canLearnNew_allowsNewSpellBelowCap() {
-        assertTrue(InstallRules.canLearnNew(19, 20, false)); // boundary: one slot left
-        assertTrue(InstallRules.canLearnNew(0, 20, false));
+    void fitsInstallCap_zeroOrLessMeansUnlimited() {
+        assertTrue(InstallRules.fitsInstallCap(0, 999, false));
+        assertTrue(InstallRules.fitsInstallCap(-1, 999, false));
+    }
+
+    @Test
+    void fitsInstallCap_rejectsANewSpellAtOrOverTheCap() {
+        assertFalse(InstallRules.fitsInstallCap(3, 3, false)); // boundary
+        assertFalse(InstallRules.fitsInstallCap(3, 4, false));
+    }
+
+    @Test
+    void fitsInstallCap_allowsANewSpellBelowTheCap() {
+        assertTrue(InstallRules.fitsInstallCap(3, 2, false));  // boundary: one slot left
+        assertTrue(InstallRules.fitsInstallCap(3, 0, false));
     }
 }
