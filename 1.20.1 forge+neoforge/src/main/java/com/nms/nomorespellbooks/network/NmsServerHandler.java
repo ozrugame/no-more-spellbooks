@@ -127,12 +127,31 @@ public final class NmsServerHandler {
         syncTo(player);
     }
 
+    /**
+     * Clear the other half of a teaching session and tell that player. Called whenever one side ends:
+     * cancelled, aborted, or logged out. Safe for solo tasks (they have no partner).
+     */
+    static void endSession(ServerPlayer player, @Nullable SpellTask task) {
+        if (task == null || !task.isSession()) return;
+        ServerPlayer other = partner(player, task);
+        if (other == null) return;
+        SpellTask theirs = NmsAttachments.task(other).get();
+        if (theirs == null || !theirs.isSession()) return;
+        if (theirs.partner() == null || !theirs.partner().equals(player.getUUID())) return;
+        NmsAttachments.task(other).clear();
+        other.displayClientMessage(
+            Component.translatable("message.nomorespellbooks.teach_interrupted"), true);
+        syncTo(other);
+    }
+
     /** Abandon the running task, if any. Elapsed research is forfeit. */
     public static void cancelTask(ServerPlayer player) {
         if (player == null) return;
         ActiveTask store = NmsAttachments.task(player);
-        if (store.isEmpty()) return;
+        SpellTask task = store.get();
+        if (task == null) return;
         store.clear();
+        endSession(player, task);
         player.displayClientMessage(Component.translatable("message.nomorespellbooks.task_cancelled"), true);
         syncTo(player);
     }
@@ -149,6 +168,7 @@ public final class NmsServerHandler {
 
         if (!stillValid(player, task)) {
             store.clear();
+            endSession(player, task);
             player.displayClientMessage(
                 Component.translatable("message.nomorespellbooks.task_aborted",
                     spellName(player, task.spellId())), true);
@@ -156,11 +176,18 @@ public final class NmsServerHandler {
             return;
         }
 
-        boolean timed = task.kind() == SpellTask.Kind.LEARN
-            ? NmsGameRules.learnTakesTime(player.level())
-            : NmsGameRules.installTakesTime(player.level());
+        // Teaching is timed by the same rule as learning from a scroll.
+        boolean timed = switch (task.kind()) {
+            case LEARN, TEACH, STUDY -> NmsGameRules.learnTakesTime(player.level());
+            case INSTALL -> NmsGameRules.installTakesTime(player.level());
+        };
 
         SpellTask next = timed ? task.withTicksLeft(task.ticksLeft() - 1) : task.withTicksLeft(0);
+        if (next.done() && task.kind() == SpellTask.Kind.TEACH) {
+            // Only the learner's STUDY task completes a teaching; hold the mirror at zero until it does.
+            store.set(next);
+            return;
+        }
         if (!next.done()) {
             store.set(next);
             // Progress is animated client side from the last snapshot; a periodic resync keeps the two
@@ -170,6 +197,17 @@ public final class NmsServerHandler {
         }
 
         store.clear();
+        if (task.kind() == SpellTask.Kind.STUDY) {
+            ServerPlayer teacher = partner(player, task);
+            if (teacher == null) {
+                player.displayClientMessage(Component.translatable(
+                    "message.nomorespellbooks.teach_interrupted"), true);
+                syncTo(player);
+                return;
+            }
+            finishTeach(teacher, player, task.spellId(), task.level());
+            return;
+        }
         if (task.kind() == SpellTask.Kind.LEARN) {
             finishLearn(player, task.slot(), task.spellId(), task.level());
         } else {
@@ -188,6 +226,21 @@ public final class NmsServerHandler {
         AbstractSpell spell = IronsSpellsBridge.spell(task.spellId());
         if (spell == null) return false;
         if (IronsSpellsBridge.isLockedFor(spell, player)) return false;
+
+        if (task.isSession()) {
+            ServerPlayer other = partner(player, task);
+            if (other == null) return false;
+            // The partner must still be holding the opposite half of this exact session.
+            SpellTask theirs = NmsAttachments.task(other).get();
+            if (theirs == null || !theirs.isSession()) return false;
+            if (theirs.kind() == task.kind()) return false;
+            if (!theirs.spellId().equals(task.spellId())) return false;
+            if (theirs.partner() == null || !theirs.partner().equals(player.getUUID())) return false;
+
+            ServerPlayer teacher = task.kind() == SpellTask.Kind.TEACH ? player : other;
+            ServerPlayer learner = task.kind() == SpellTask.Kind.TEACH ? other : player;
+            return teachStillPossible(teacher, learner, task.spellId(), task.level());
+        }
 
         if (task.kind() == SpellTask.Kind.LEARN) {
             // The scroll being studied has to stay put.
@@ -333,6 +386,17 @@ public final class NmsServerHandler {
         if (IronsSpellsBridge.isLockedFor(spell, learner)) return false;
         return TeachRules.canTeach(NmsAttachments.learned(teacher).cap(id),
             NmsAttachments.learned(learner).cap(id), level);
+    }
+
+    /** Logout: drop this player's offers and end any teaching session they were half of. */
+    public static void onLogout(ServerPlayer player) {
+        if (player == null) return;
+        TeachOffers.forget(player.getUUID());
+        SpellTask task = NmsAttachments.task(player).get();
+        if (task != null && task.isSession()) {
+            NmsAttachments.task(player).clear();
+            endSession(player, task);
+        }
     }
 
     /** Grant the taught spell, end both halves of the session, and tell both players. */

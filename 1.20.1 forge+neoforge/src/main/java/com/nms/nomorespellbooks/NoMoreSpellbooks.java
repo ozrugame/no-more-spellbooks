@@ -73,8 +73,10 @@ public class NoMoreSpellbooks {
         }
     }
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer sp)
+        if (e.getEntity() instanceof ServerPlayer sp) {
+            com.nms.nomorespellbooks.network.NmsServerHandler.onLogout(sp);
             com.nms.nomorespellbooks.data.NmsAttachments.unload(sp);
+        }
     }
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp)
