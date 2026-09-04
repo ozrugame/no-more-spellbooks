@@ -290,6 +290,14 @@ public final class NmsServerHandler {
             inform(learner, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
             return;
         }
+        // Checked here rather than inside teachStillPossible: Task 7 reuses teachStillPossible from
+        // stillValid to validate a RUNNING session every tick, where both players legitimately DO have
+        // a task (the two halves of the session itself) — a busy check there would abort on tick one.
+        if (!NmsAttachments.task(teacher).isEmpty() || !NmsAttachments.task(learner).isEmpty()) {
+            inform(learner, Component.translatable("message.nomorespellbooks.teach_busy", nameOf(teacher)));
+            inform(teacher, Component.translatable("message.nomorespellbooks.teach_busy", nameOf(learner)));
+            return;
+        }
         if (!teachStillPossible(teacher, learner, offer.spellId(), offer.level())) {
             inform(learner, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
             inform(teacher, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
