@@ -285,12 +285,21 @@ public final class NmsServerHandler {
             refuse(teacher, Component.translatable("message.nomorespellbooks.teach_no_target"));
             return;
         }
+        long now = teacher.level().getGameTime();
+        if (TeachOffers.isDeclineCoolingDown(teacher.getUUID(), learner.getUUID(), now)) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_cooldown", nameOf(learner)));
+            return;
+        }
         if (!TeachRules.inRange(teacher.distanceToSqr(learner), NmsGameRules.teachRange(teacher.level()))) {
             refuse(teacher, Component.translatable("message.nomorespellbooks.teach_too_far", nameOf(learner)));
             return;
         }
 
         int teacherCap = NmsAttachments.learned(teacher).cap(p.spellId());
+        if (teacherCap <= 0) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_not_known"));
+            return;
+        }
         int level = TeachRules.clampTeachLevel(p.level(), IronsSpellsBridge.spellMin(spell),
             IronsSpellsBridge.spellMax(spell), teacherCap);
         if (!TeachRules.canTeach(teacherCap, NmsAttachments.learned(learner).cap(p.spellId()), level)) {
@@ -308,7 +317,6 @@ public final class NmsServerHandler {
             return;
         }
 
-        long now = teacher.level().getGameTime();
         if (TeachOffers.hasPending(learner.getUUID(), now)) {
             refuse(teacher, Component.translatable("message.nomorespellbooks.teach_pending", nameOf(learner)));
             return;
@@ -329,12 +337,18 @@ public final class NmsServerHandler {
     public static void teachAnswer(NmsPayloads.TeachAnswer p, ServerPlayer learner) {
         if (learner == null) return;
         TeachOffers.Offer offer = TeachOffers.take(learner.getUUID(), learner.level().getGameTime());
-        if (offer == null) return; // already answered, or lapsed
+        if (offer == null) {
+            // Already answered, or lapsed. The client's own TTL starts when the offer packet
+            // arrives, strictly later than the server's, so a late Accept can land here too.
+            inform(learner, Component.translatable("message.nomorespellbooks.teach_offer_expired"));
+            return;
+        }
 
         MinecraftServer server = learner.getServer();
         ServerPlayer teacher = server == null ? null : server.getPlayerList().getPlayer(offer.teacher());
 
         if (!p.accept()) {
+            TeachOffers.recordDecline(offer.teacher(), learner.getUUID(), learner.level().getGameTime());
             if (teacher != null)
                 inform(teacher, Component.translatable("message.nomorespellbooks.teach_declined", nameOf(learner)));
             return;

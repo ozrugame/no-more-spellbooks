@@ -62,4 +62,17 @@ class TeachRulesTest {
         assertTrue(TeachRules.inRange(1_000_000.0, 0));
         assertTrue(TeachRules.inRange(1_000_000.0, -1));
     }
+
+    @Test
+    void stillCoolingDownRightAfterADecline() {
+        assertTrue(TeachRules.isDeclineCoolingDown(100L, 100L, 200));
+        assertTrue(TeachRules.isDeclineCoolingDown(299L, 100L, 200));
+    }
+
+    @Test
+    void noLongerCoolingDownExactlyAtTheCooldown() {
+        // A decline exactly COOLDOWN ticks ago is no longer cooling down.
+        assertFalse(TeachRules.isDeclineCoolingDown(300L, 100L, 200));
+        assertFalse(TeachRules.isDeclineCoolingDown(1000L, 100L, 200));
+    }
 }

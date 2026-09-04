@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
@@ -47,7 +48,11 @@ public final class NmsClient {
             NmsClientData.tickTask();
             NmsClientData.tickOffer();
             var offer = NmsClientData.pendingOffer;
-            if (offer != null && !(mc.screen instanceof com.nms.nomorespellbooks.client.ui.TeachOfferScreen)) {
+            // Only pop the prompt when it is safe and unobtrusive: no other screen open (chest,
+            // anvil, chat, death screen...) and the player is not dead or dying. Otherwise the
+            // offer stays pending — its countdown keeps running server-side — and a later tick
+            // shows it once the coast is clear, or it simply lapses.
+            if (offer != null && mc.screen == null && !mc.player.isDeadOrDying()) {
                 mc.setScreen(new com.nms.nomorespellbooks.client.ui.TeachOfferScreen(offer));
             }
             if (NmsClientData.dirty) {
@@ -58,6 +63,17 @@ public final class NmsClient {
 
         private static Screen openCodex() {
             return Config.uiStyle() == 1 ? new BookCodexScreen() : new CodexScreen();
+        }
+
+        /**
+         * Drop any stale offer state on the way out of a world. Without this, {@code tickOffer()}
+         * freezes the countdown at the main menu (it sits behind the {@code mc.player == null}
+         * guard above) and rejoining any world would pop a prompt whose Accept the server would
+         * silently ignore, since the offer is long gone server-side.
+         */
+        @SubscribeEvent
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
+            NmsClientData.clearOffer();
         }
     }
 }

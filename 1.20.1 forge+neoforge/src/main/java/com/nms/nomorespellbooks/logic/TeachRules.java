@@ -35,4 +35,16 @@ public final class TeachRules {
         if (range <= 0) return true;
         return distanceSq <= (double) range * (double) range;
     }
+
+    /**
+     * Whether a pair's most recent decline is still within its cooldown window, so a teacher cannot
+     * re-offer to the same learner immediately after being turned down.
+     *
+     * @param now              current game time.
+     * @param declinedAtTime   game time the decline was recorded.
+     * @param cooldownTicks    how long the cooldown lasts.
+     */
+    public static boolean isDeclineCoolingDown(long now, long declinedAtTime, int cooldownTicks) {
+        return now - declinedAtTime < cooldownTicks;
+    }
 }

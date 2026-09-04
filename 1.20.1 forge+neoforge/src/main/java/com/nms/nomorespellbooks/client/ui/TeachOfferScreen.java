@@ -59,6 +59,18 @@ public class TeachOfferScreen extends Screen {
         if (NmsClientData.pendingOffer == null) this.onClose();
     }
 
+    /**
+     * Escape (or any other path that closes this screen without a button press) must genuinely
+     * dismiss the prompt: drop the local offer so the client tick handler does not reopen it next
+     * tick. This sends no answer to the server — the offer there simply lapses on its own, which is
+     * correct for a player who neither accepted nor declined.
+     */
+    @Override
+    public void onClose() {
+        NmsClientData.clearOffer();
+        super.onClose();
+    }
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         this.renderBackground(g);
