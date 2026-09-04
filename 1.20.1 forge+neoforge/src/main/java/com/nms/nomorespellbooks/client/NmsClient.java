@@ -45,6 +45,11 @@ public final class NmsClient {
             // Progress is animated locally; the codex reads the countdown live while rendering, so this
             // deliberately does not mark the client data dirty.
             NmsClientData.tickTask();
+            NmsClientData.tickOffer();
+            var offer = NmsClientData.pendingOffer;
+            if (offer != null && !(mc.screen instanceof com.nms.nomorespellbooks.client.ui.TeachOfferScreen)) {
+                mc.setScreen(new com.nms.nomorespellbooks.client.ui.TeachOfferScreen(offer));
+            }
             if (NmsClientData.dirty) {
                 NmsClientData.dirty = false;
                 if (mc.screen instanceof NmsRefreshable r) r.nmsRefresh();
