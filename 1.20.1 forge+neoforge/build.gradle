@@ -62,10 +62,19 @@ dependencies {
     runtimeOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.3')
     runtimeOnly fg.deobf('libs:irons_lib:1.20.1-1.1.0')
     runtimeOnly fg.deobf('libs:player-animation-lib-forge:1.0.2-rc1+1.20')
+
+    // Unit tests for the pure-logic classes (no Minecraft on the test classpath).
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 // CurseForge/Modrinth-style release file name: nomorespellbooks-1.1.0-forge+neoforge1.20.1.jar

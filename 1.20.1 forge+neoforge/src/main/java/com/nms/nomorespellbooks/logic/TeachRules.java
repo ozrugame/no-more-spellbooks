@@ -1,0 +1,38 @@
+package com.nms.nomorespellbooks.logic;
+
+/**
+ * Pure decision logic for teaching a spell to another player. No Minecraft dependencies, so the
+ * rules are unit-testable; {@code NmsServerHandler} looks the players up and delegates here.
+ */
+public final class TeachRules {
+    private TeachRules() {}
+
+    /**
+     * The level actually taught: the teacher's request clamped to the spell's own bounds and to
+     * what the teacher knows. A cap below the spell's minimum level wins, mirroring
+     * {@link InstallRules#clampLevel}.
+     */
+    public static int clampTeachLevel(int requested, int spellMin, int spellMax, int teacherCap) {
+        int hi = Math.min(spellMax, teacherCap);
+        int lo = Math.max(1, spellMin);
+        if (lo > hi) return hi; // degenerate; cap wins
+        return Math.max(lo, Math.min(requested, hi));
+    }
+
+    /**
+     * Whether this teaching is allowed at all: the teacher must know the spell at least this well
+     * and the learner must actually gain something from it.
+     */
+    public static boolean canTeach(int teacherCap, int learnerCap, int level) {
+        return level >= 1 && teacherCap >= level && level > learnerCap;
+    }
+
+    /**
+     * Whether the pair are close enough, in squared blocks so the caller never needs a {@code sqrt}.
+     * A range of 0 or less means unlimited.
+     */
+    public static boolean inRange(double distanceSq, int range) {
+        if (range <= 0) return true;
+        return distanceSq <= (double) range * (double) range;
+    }
+}
