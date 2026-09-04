@@ -1,0 +1,44 @@
+       5 +- Added an **Unlearn** button to the Learned tab of the Spell Codex.
+       6 +- (1.20.1) Fixed installed spells not showing in the spell wheel and not being castable.
+       7 +- (1.20.1) Fixed loading with Iron's Spells 'n Spellbooks 3.4.x.
+
+● ปรับเป็น changelog สั้นๆ แจ้งแค่ของที่อัปเดตแล้วครับ (บันทึกทับที่ CHANGELOG-1.1.0.md):
+
+  ---
+  v1.1.0
+
+  - Added /nomorespellbooks_learn_spell command to learn a single spell, or all spells.
+  - Added /nomorespellbooks_unlearn command to forget a single spell, or all spells.
+  - Added an Unlearn button to the Learned tab of the Spell Codex.
+  - (1.20.1) Fixed installed spells not showing in the spell wheel and not being castable.
+  - (1.20.1) Fixed loading with Iron's Spells 'n Spellbooks 3.4.x.
+
+  ---
+  คัดลอกไปวางในช่อง Changelog ตอนอัปโหลดได้เลยครับ ต้องการเวอร์ชันภาษาไทยไหม?
+
+✻ Crunched for 29s
+
+※ recap: Goal: ship No More Spellbooks v1.1.0 (learn/unlearn commands + Unlearn button) for both 1.21.1 and 1.20.1. Both jars are built, working, and
+  deployed to the release folder, and the CurseForge changelog is written. Next: offer a Thai changelog version if wanted.
+
+> /compact
+  ⎿  Compacted (ctrl+o to see full summary)
+  ⎿  Read ..\release\no more spell book\CHANGELOG-1.1.0.md (8 lines)
+  ⎿  Read ..\no-more-spellbooks-1.20.1-forge\src\main\resources\META-INF\mods.toml (38 lines)
+  ⎿  Read ..\no-more-spellbooks-1.20.1-forge\src\main\java\com\nms\nomorespellbooks\client\NmsClientData.java (35 lines)
+  ⎿  Read ..\no-more-spellbooks-1.20.1-forge\src\main\java\com\nms\nomorespellbooks\network\NmsServerHandler.java (156 lines)
+  ⎿  Read ..\no-more-spellbooks-1.20.1-forge\src\main\java\com\nms\nomorespellbooks\NoMoreSpellbooks.java (62 lines)
+  ⎿  Skills restored (superpowers:systematic-debugging, superpowers:brainstorming)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+   Login
+
+   Browser didn't open? Use the url below to sign in (c to copy)
+
+https://claude.com/cai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claud
+e.com%2Foauth%2Fcode%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference+user%3Asessions%3Aclaude_code+user%3Amcp_servers+user%3Afile_uplo
+ad&code_challenge=3kZsDKhH4oJhAwGwKrlci5M291MJZldPQA3FXkjRbo4&code_challenge_method=S256&state=V_IATOsl1WWbTA1jiMSTTMWOiYgrmnsH8N734yVMepI
+
+
+   Paste code here if prompted >
+
+   Esc to cancel

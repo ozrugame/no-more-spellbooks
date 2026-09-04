@@ -7,3 +7,6 @@ run/
 *.iml
 libs/
 .superpowers/
+.DS_Store
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
