@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+
+- **Teach spells to other players.** A new "Teach" tab in the Spell Codex lets you offer any spell
+  you have learned to a nearby player, at any level up to your own. They get an accept/decline
+  prompt. With `nmsSpellLearnTakesTime` on, the teaching takes the spell's normal research time and
+  both players must stay within `nmsSpellTeachRange` blocks (default 8) until it finishes; either
+  one can cancel. The teacher pays nothing and keeps their own spell.
+- Game rules `nmsSpellTeachEnabled` (default true) and `nmsSpellTeachRange` (default 8).
+
 ## 1.3.0
 
 Learning and installing spells can now cost time, configured per world instead of per install — and
