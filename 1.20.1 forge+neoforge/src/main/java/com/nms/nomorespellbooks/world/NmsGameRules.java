@@ -23,6 +23,8 @@ import javax.annotation.Nullable;
  *   /gamerule nmsSpellInstallTakesTime true
  *   /gamerule nmsSpellInstallTimeTicks 100
  *   /gamerule nmsMaxInstalledSpells 5
+ *   /gamerule nmsSpellTeachEnabled true
+ *   /gamerule nmsSpellTeachRange 8
  * </pre>
  *
  * <p>{@code nmsSpellLearnTimeTicks} / {@code ...PerLevel} are the fallback used for any spell the
@@ -41,6 +43,8 @@ public final class NmsGameRules {
     public static GameRules.Key<GameRules.BooleanValue> INSTALL_TAKES_TIME;
     public static GameRules.Key<GameRules.IntegerValue> INSTALL_TIME_TICKS;
     public static GameRules.Key<GameRules.IntegerValue> MAX_INSTALLED;
+    public static GameRules.Key<GameRules.BooleanValue> TEACH_ENABLED;
+    public static GameRules.Key<GameRules.IntegerValue> TEACH_RANGE;
 
     /**
      * Registers the rules. Must run before a level is loaded (called from common setup), because
@@ -61,6 +65,10 @@ public final class NmsGameRules {
             GameRules.IntegerValue.create(100, (server, v) -> broadcast(server)));
         MAX_INSTALLED = GameRules.register("nmsMaxInstalledSpells", GameRules.Category.PLAYER,
             GameRules.IntegerValue.create(0, (server, v) -> broadcast(server)));
+        TEACH_ENABLED = GameRules.register("nmsSpellTeachEnabled", GameRules.Category.PLAYER,
+            GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
+        TEACH_RANGE = GameRules.register("nmsSpellTeachRange", GameRules.Category.PLAYER,
+            GameRules.IntegerValue.create(8, (server, v) -> broadcast(server)));
     }
 
     // ---- reads -----------------------------------------------------------
@@ -90,6 +98,16 @@ public final class NmsGameRules {
     /** Maximum spells that may be installed at once; 0 = unlimited. */
     public static int maxInstalled(@Nullable Level level) {
         return Math.max(0, integer(level, MAX_INSTALLED, 0));
+    }
+
+    /** Whether players may teach each other spells in this world. */
+    public static boolean teachEnabled(@Nullable Level level) {
+        return bool(level, TEACH_ENABLED, true);
+    }
+
+    /** How far apart a teacher and learner may be during a timed teaching; 0 = unlimited. */
+    public static int teachRange(@Nullable Level level) {
+        return Math.max(0, integer(level, TEACH_RANGE, 8));
     }
 
     private static boolean bool(@Nullable Level level, GameRules.Key<GameRules.BooleanValue> key, boolean def) {
