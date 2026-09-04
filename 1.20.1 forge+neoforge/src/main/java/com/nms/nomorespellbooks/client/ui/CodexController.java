@@ -154,6 +154,30 @@ public final class CodexController {
                 + (ticks > 0 ? "  ·  " + formatTicks(ticks) : "");
             rows.add(new Row(id, spell, name, detail, level, min, max, cap, -1, false, ticks));
         }
+        appendSessionRow(player);
+    }
+
+    /**
+     * A running TEACH/STUDY session always gets a row on this tab, even for a learner who does not
+     * know the spell yet and so has no row from the loop above. Without this the learner's session
+     * would render on no surface at all: no HUD exists, and the codex rows are the only place
+     * {@link NmsClientData#task} is drawn. Not filtered by the search query, so a stray search term
+     * can never hide a player's only Cancel button.
+     */
+    private void appendSessionRow(Player player) {
+        SpellTask task = NmsClientData.task;
+        if (task == null || !task.isSession()) return;
+        ResourceLocation id = task.spellId();
+        for (Row r : rows) if (r.id().equals(id)) return; // teacher already has a row from LEARNED
+        AbstractSpell spell = IronsSpellsBridge.spell(id);
+        if (spell == null) return;
+        String name = nameOf(spell, id, player);
+        int min = Math.max(1, IronsSpellsBridge.spellMin(spell));
+        int max = IronsSpellsBridge.spellMax(spell);
+        int cap = NmsClientData.LEARNED.getOrDefault(id, 0);
+        String detail = name + "  ·  " + (task.totalTicks() > 0
+            ? formatTicks(task.totalTicks()) : "instant");
+        rows.add(new Row(id, spell, name, detail, task.level(), min, max, cap, -1, false, task.totalTicks()));
     }
 
     /** The level to teach {@code id} at, clamped into {@code [lo, hi]}; defaults to the cap. */

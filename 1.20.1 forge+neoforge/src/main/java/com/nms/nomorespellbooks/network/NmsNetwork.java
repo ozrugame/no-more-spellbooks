@@ -26,7 +26,11 @@ import java.util.function.Supplier;
 public final class NmsNetwork {
     private NmsNetwork() {}
 
-    private static final String VERSION = "1";
+    // Bumped to "2" by the teach-spell feature: SyncSettings gained teachEnabled/teachRange before
+    // its map, and SyncTask gained a trailing partner flag. Both changes are wire-incompatible with
+    // VERSION "1" — an old decoder would misread the new bytes as the next field instead of failing
+    // the handshake, so the version has to change whenever a payload's shape changes like this.
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         NoMoreSpellbooks.loc("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
