@@ -40,8 +40,8 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
     private int titleY, dividerY, searchY;
 
     // tab hit-rects (computed in init; static within the header)
-    private final int[] tabX = new int[3];
-    private final int[] tabW = new int[3];
+    private final int[] tabX = new int[4];
+    private final int[] tabW = new int[4];
     private int tabY, tabH;
 
     private final CodexController controller = new CodexController();
@@ -110,15 +110,18 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         clampPage();
     }
 
-    /** Centre the three ink tabs across the top of the book. */
+    /** Centre the ink tabs across the top of the book. */
     private void layoutTabs() {
-        String[] labels = {"Installed", "Learned", "Learn"};
-        int pad = 6, gap = 8;
-        int total = 0;
-        for (int i = 0; i < 3; i++) { tabW[i] = this.font.width(labels[i]) + pad * 2; total += tabW[i]; }
-        total += gap * 2;
+        Tab[] tabs = CodexController.visibleTabs();
+        if (controller.tab() == Tab.TEACH && tabs.length == 3) controller.tab(Tab.INSTALLED);
+        int pad = 5, gap = 6;
+        int total = gap * (tabs.length - 1);
+        for (int i = 0; i < tabs.length; i++) {
+            tabW[i] = this.font.width(CodexController.tabLabel(tabs[i])) + pad * 2;
+            total += tabW[i];
+        }
         int x = left + BOOK_W / 2 - total / 2;
-        for (int i = 0; i < 3; i++) { tabX[i] = x; x += tabW[i] + gap; }
+        for (int i = 0; i < tabs.length; i++) { tabX[i] = x; x += tabW[i] + gap; }
     }
 
     private void switchTab(Tab t) {
@@ -202,9 +205,9 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
     }
 
     private void drawTabs(GuiGraphics g, int mx, int my) {
-        String[] labels = {"Installed", "Learned", "Learn"};
-        Tab[] tabs = {Tab.INSTALLED, Tab.LEARNED, Tab.LEARN};
-        for (int i = 0; i < 3; i++) {
+        Tab[] tabs = CodexController.visibleTabs();
+        for (int i = 0; i < tabs.length; i++) {
+            String label = CodexController.tabLabel(tabs[i]);
             boolean sel = controller.tab() == tabs[i];
             boolean hover = inRect(mx, my, tabX[i], tabY, tabW[i], tabH);
             if (sel) g.fill(tabX[i], tabY, tabX[i] + tabW[i], tabY + tabH, BookPalette.TAB_SEL);
@@ -212,8 +215,8 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
             // Every tab is framed so it reads as clickable.
             Palette.outline(g, tabX[i], tabY, tabW[i], tabH, BookPalette.BTN_BORDER);
             int tc = sel ? BookPalette.INK : (hover ? BookPalette.INK : BookPalette.INK_SECOND);
-            int tw = this.font.width(labels[i]);
-            g.drawString(this.font, labels[i], tabX[i] + (tabW[i] - tw) / 2,
+            int tw = this.font.width(label);
+            g.drawString(this.font, label, tabX[i] + (tabW[i] - tw) / 2,
                 tabY + (tabH - this.font.lineHeight) / 2 + 1, tc, false);
         }
     }
@@ -300,6 +303,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
             case INSTALLED -> right - 12 - 2 - 12 - 2 - 12; // - + x
             case LEARNED -> right - (this.font.width(installLabel(row)) + 6) - 2 - (this.font.width("Unlearn") + 6);
             case LEARN -> right - (this.font.width(learnLabel(row)) + 6);
+            case TEACH -> right - (this.font.width("Teach") + 6) - 2 - 12 - 2 - 12;
         };
     }
 
@@ -359,6 +363,24 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
                 boolean enabled = !row.locked() && !CodexController.busy();
                 out.add(new Ctrl(btnX, cyy, btnW, 12, label, enabled,
                     () -> controller.learn(slot, id, level)));
+            }
+            case TEACH -> {
+                int hi = Math.min(row.max(), row.cap());
+                int lo = Math.max(1, row.min());
+                int btnW = this.font.width("Teach") + 6;
+                int btnX = right - btnW;
+                final ResourceLocation id = row.id();
+                final int level = row.level();
+                out.add(new Ctrl(btnX, cyy, btnW, 12, "Teach", !CodexController.busy(), () -> {
+                    if (this.minecraft != null)
+                        this.minecraft.setScreen(new TeachTargetScreen(id, level, this));
+                }));
+                int plusX = btnX - 2 - 12;
+                out.add(new Ctrl(plusX, cyy, 12, 12, "+", level < hi,
+                    () -> controller.setTeachLevel(id, level + 1)));
+                int minusX = plusX - 2 - 12;
+                out.add(new Ctrl(minusX, cyy, 12, 12, "-", level > lo,
+                    () -> controller.setTeachLevel(id, level - 1)));
             }
         }
         return out;
@@ -433,8 +455,8 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         if (button != 0) return false;
 
         // Tabs.
-        Tab[] tabs = {Tab.INSTALLED, Tab.LEARNED, Tab.LEARN};
-        for (int i = 0; i < 3; i++) {
+        Tab[] tabs = CodexController.visibleTabs();
+        for (int i = 0; i < tabs.length; i++) {
             if (inRect(mx, my, tabX[i], tabY, tabW[i], tabH)) { switchTab(tabs[i]); return true; }
         }
 
