@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Plain message records. On 1.20.1 there is no {@code CustomPacketPayload}/{@code StreamCodec};
@@ -38,5 +39,16 @@ public final class NmsPayloads {
      */
     public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
                                boolean installTakesTime, int installTicks, int maxInstalled,
+                               boolean teachEnabled, int teachRange,
                                Map<ResourceLocation, SpellTimes.Entry> times) {}
+
+    /** Teacher → server: offer to teach {@code spellId} at {@code level} to the player {@code target}. */
+    public record TeachRequest(UUID target, ResourceLocation spellId, int level) {}
+
+    /** Server → learner: an offer waiting for an answer. {@code ticks} is the research it will cost. */
+    public record TeachOffer(UUID teacher, String teacherName, ResourceLocation spellId,
+                             int level, int ticks) {}
+
+    /** Learner → server: the answer to the pending offer. */
+    public record TeachAnswer(boolean accept) {}
 }

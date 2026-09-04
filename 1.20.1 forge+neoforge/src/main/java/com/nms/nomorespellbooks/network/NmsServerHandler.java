@@ -8,13 +8,19 @@ import com.nms.nomorespellbooks.data.LearnedSpells;
 import com.nms.nomorespellbooks.data.NmsAttachments;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
+import com.nms.nomorespellbooks.data.TeachOffers;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.world.NmsGameRules;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
 
 /**
  * Server-side payload handlers. Invoked on the main thread by the {@link NmsNetwork} SimpleChannel
@@ -204,6 +210,137 @@ public final class NmsServerHandler {
         }
     }
 
+    // ---- teaching --------------------------------------------------------
+
+    /**
+     * A teacher's offer to teach one spell to a nearby player. Every rejection is reported to the
+     * teacher rather than dropped, so a refused offer is never a mystery. Success stores a
+     * short-lived offer and sends the prompt to the learner; nothing is granted until they accept.
+     */
+    public static void teachRequest(NmsPayloads.TeachRequest p, ServerPlayer teacher) {
+        if (teacher == null) return;
+        if (!NmsGameRules.teachEnabled(teacher.level())) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_disabled"));
+            return;
+        }
+        AbstractSpell spell = IronsSpellsBridge.spell(p.spellId());
+        if (spell == null) return;
+
+        MinecraftServer server = teacher.getServer();
+        ServerPlayer learner = server == null ? null : server.getPlayerList().getPlayer(p.target());
+        if (learner == null || learner == teacher || learner.level() != teacher.level()) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_no_target"));
+            return;
+        }
+        if (!TeachRules.inRange(teacher.distanceToSqr(learner), NmsGameRules.teachRange(teacher.level()))) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_too_far", nameOf(learner)));
+            return;
+        }
+
+        int teacherCap = NmsAttachments.learned(teacher).cap(p.spellId());
+        int level = TeachRules.clampTeachLevel(p.level(), IronsSpellsBridge.spellMin(spell),
+            IronsSpellsBridge.spellMax(spell), teacherCap);
+        if (!TeachRules.canTeach(teacherCap, NmsAttachments.learned(learner).cap(p.spellId()), level)) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_knows_already", nameOf(learner)));
+            return;
+        }
+        // The learner's own unlock gate applies: knowing a spell does not let you hand someone else
+        // an Eldritch spell they have not researched.
+        if (IronsSpellsBridge.isLockedFor(spell, learner)) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_locked", nameOf(learner)));
+            return;
+        }
+        if (!NmsAttachments.task(teacher).isEmpty() || !NmsAttachments.task(learner).isEmpty()) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_busy", nameOf(learner)));
+            return;
+        }
+
+        long now = teacher.level().getGameTime();
+        if (TeachOffers.hasPending(learner.getUUID(), now)) {
+            refuse(teacher, Component.translatable("message.nomorespellbooks.teach_pending", nameOf(learner)));
+            return;
+        }
+
+        TeachOffers.put(learner.getUUID(),
+            new TeachOffers.Offer(teacher.getUUID(), p.spellId(), level, now + TeachOffers.TTL_TICKS));
+        NmsNetwork.toPlayer(learner, new NmsPayloads.TeachOffer(teacher.getUUID(), nameOf(teacher),
+            p.spellId(), level, learnTicks(teacher, p.spellId(), level)));
+        inform(teacher, Component.translatable("message.nomorespellbooks.teach_offer_sent", nameOf(learner)));
+    }
+
+    /**
+     * The learner's answer. Accepting re-runs the whole validation — the pair may have walked apart
+     * or started other research while the prompt was up — then either grants outright or starts the
+     * paired STUDY/TEACH tasks.
+     */
+    public static void teachAnswer(NmsPayloads.TeachAnswer p, ServerPlayer learner) {
+        if (learner == null) return;
+        TeachOffers.Offer offer = TeachOffers.take(learner.getUUID(), learner.level().getGameTime());
+        if (offer == null) return; // already answered, or lapsed
+
+        MinecraftServer server = learner.getServer();
+        ServerPlayer teacher = server == null ? null : server.getPlayerList().getPlayer(offer.teacher());
+
+        if (!p.accept()) {
+            if (teacher != null)
+                inform(teacher, Component.translatable("message.nomorespellbooks.teach_declined", nameOf(learner)));
+            return;
+        }
+        if (teacher == null) {
+            inform(learner, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
+            return;
+        }
+        if (!teachStillPossible(teacher, learner, offer.spellId(), offer.level())) {
+            inform(learner, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
+            inform(teacher, Component.translatable("message.nomorespellbooks.teach_partner_gone"));
+            return;
+        }
+
+        int ticks = learnTicks(teacher, offer.spellId(), offer.level());
+        if (ticks <= 0) {
+            finishTeach(teacher, learner, offer.spellId(), offer.level());
+            return;
+        }
+
+        NmsAttachments.task(learner).set(new SpellTask(SpellTask.Kind.STUDY, offer.spellId(),
+            offer.level(), -1, ticks, ticks, teacher.getUUID()));
+        NmsAttachments.task(teacher).set(new SpellTask(SpellTask.Kind.TEACH, offer.spellId(),
+            offer.level(), -1, ticks, ticks, learner.getUUID()));
+        inform(learner, Component.translatable("message.nomorespellbooks.teach_started_learner",
+            spellName(learner, offer.spellId()), nameOf(teacher), formatTicks(ticks)));
+        inform(teacher, Component.translatable("message.nomorespellbooks.teach_started_teacher",
+            spellName(teacher, offer.spellId()), nameOf(learner), formatTicks(ticks)));
+        syncTo(learner);
+        syncTo(teacher);
+    }
+
+    /** Every precondition a teaching needs, checked from scratch. Used on accept and on every tick. */
+    static boolean teachStillPossible(ServerPlayer teacher, ServerPlayer learner,
+                                      ResourceLocation id, int level) {
+        if (!NmsGameRules.teachEnabled(teacher.level())) return false;
+        AbstractSpell spell = IronsSpellsBridge.spell(id);
+        if (spell == null) return false;
+        if (learner.level() != teacher.level()) return false;
+        if (!TeachRules.inRange(teacher.distanceToSqr(learner), NmsGameRules.teachRange(teacher.level()))) return false;
+        if (IronsSpellsBridge.isLockedFor(spell, learner)) return false;
+        return TeachRules.canTeach(NmsAttachments.learned(teacher).cap(id),
+            NmsAttachments.learned(learner).cap(id), level);
+    }
+
+    /** Grant the taught spell, end both halves of the session, and tell both players. */
+    static void finishTeach(ServerPlayer teacher, ServerPlayer learner, ResourceLocation id, int level) {
+        NmsAttachments.learned(learner).learn(id, level);
+        IronsSpellsBridge.markIronsLearned(learner, id);
+        NmsAttachments.task(learner).clear();
+        NmsAttachments.task(teacher).clear();
+        inform(learner, Component.translatable("message.nomorespellbooks.teach_finished_learner",
+            spellName(learner, id), nameOf(teacher)));
+        inform(teacher, Component.translatable("message.nomorespellbooks.teach_finished_teacher",
+            spellName(teacher, id), nameOf(learner)));
+        syncTo(learner);
+        syncTo(teacher);
+    }
+
     // ---- mutators shared by the UI payloads and the commands (no sync; caller syncs) ----
 
     /**
@@ -343,6 +480,25 @@ public final class NmsServerHandler {
 
     private static void refuse(ServerPlayer player, Component reason) {
         player.displayClientMessage(reason, true);
+    }
+
+    /** Same channel as {@link #refuse}, for messages that are not refusals. */
+    private static void inform(ServerPlayer player, Component message) {
+        player.displayClientMessage(message, true);
+    }
+
+    /** The other player in a teaching session, or null when they are offline. */
+    @Nullable
+    static ServerPlayer partner(ServerPlayer player, SpellTask task) {
+        UUID id = task.partner();
+        if (id == null) return null;
+        MinecraftServer server = player.getServer();
+        return server == null ? null : server.getPlayerList().getPlayer(id);
+    }
+
+    /** A player's name for messages addressed to the other side of a session. */
+    private static String nameOf(ServerPlayer player) {
+        return player.getGameProfile().getName();
     }
 
     private static Component spellName(ServerPlayer player, ResourceLocation id) {

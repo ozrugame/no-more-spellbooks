@@ -29,11 +29,20 @@ public final class NmsClientData {
     public static volatile boolean installTakesTime = false;
     public static volatile int installTicks = 100;
     public static volatile int maxInstalled = 0;
+    public static volatile boolean teachEnabled = true;
+    public static volatile int teachRange = 8;
     public static volatile SpellTimes times = SpellTimes.EMPTY;
 
     /** In-progress research, or null. Counted down locally between server snapshots. */
     @Nullable
     public static volatile SpellTask task = null;
+
+    /** A teach offer waiting for this player's answer, or null. Client side only. */
+    @Nullable
+    public static volatile NmsPayloads.TeachOffer pendingOffer = null;
+
+    /** Ticks left before {@link #pendingOffer} lapses; counted down locally. */
+    public static volatile int pendingOfferTicks = 0;
 
     /** Set whenever synced data changes; consumed by the client tick handler to refresh open screens. */
     public static volatile boolean dirty = false;
@@ -70,6 +79,8 @@ public final class NmsClientData {
         installTakesTime = p.installTakesTime();
         installTicks = p.installTicks();
         maxInstalled = p.maxInstalled();
+        teachEnabled = p.teachEnabled();
+        teachRange = p.teachRange();
         times = new SpellTimes(p.times());
         dirty = true;
     }
@@ -81,6 +92,25 @@ public final class NmsClientData {
     public static void tickTask() {
         SpellTask t = task;
         if (t != null && t.ticksLeft() > 1) task = t.withTicksLeft(t.ticksLeft() - 1);
+    }
+
+    public static void onTeachOffer(NmsPayloads.TeachOffer p) {
+        pendingOffer = p;
+        pendingOfferTicks = 600; // matches TeachOffers.TTL_TICKS on the server
+        dirty = true;
+    }
+
+    /** Count the pending offer down; it disappears on its own when the server's TTL would lapse. */
+    public static void tickOffer() {
+        if (pendingOffer == null) return;
+        if (pendingOfferTicks > 0) pendingOfferTicks--;
+        if (pendingOfferTicks <= 0) clearOffer();
+    }
+
+    public static void clearOffer() {
+        pendingOffer = null;
+        pendingOfferTicks = 0;
+        dirty = true;
     }
 
     /** Research ticks the codex should quote for learning {@code id} at {@code level}; 0 = instant. */

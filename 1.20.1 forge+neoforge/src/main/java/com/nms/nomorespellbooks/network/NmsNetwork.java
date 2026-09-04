@@ -117,6 +117,8 @@ public final class NmsNetwork {
                 buf.writeVarInt(t.slot() + 1);        // slot may be -1; shift to keep it a VarInt
                 buf.writeVarInt(t.ticksLeft());
                 buf.writeVarInt(t.totalTicks());
+                buf.writeBoolean(t.partner() != null);
+                if (t.partner() != null) buf.writeUUID(t.partner());
             })
             .decoder(buf -> {
                 if (!buf.readBoolean()) return new NmsPayloads.SyncTask(null);
@@ -126,7 +128,9 @@ public final class NmsNetwork {
                 int slot = buf.readVarInt() - 1;
                 int left = buf.readVarInt();
                 int total = buf.readVarInt();
-                return new NmsPayloads.SyncTask(new SpellTask(kind, id, level, slot, left, total));
+                java.util.UUID partner = buf.readBoolean() ? buf.readUUID() : null;
+                return new NmsPayloads.SyncTask(
+                    new SpellTask(kind, id, level, slot, left, total, partner));
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncTask(m); ctx.get().setPacketHandled(true); })
             .add();
@@ -139,6 +143,8 @@ public final class NmsNetwork {
                 buf.writeBoolean(m.installTakesTime());
                 buf.writeVarInt(m.installTicks());
                 buf.writeVarInt(m.maxInstalled());
+                buf.writeBoolean(m.teachEnabled());
+                buf.writeVarInt(m.teachRange());
                 buf.writeVarInt(m.times().size());
                 m.times().forEach((id, e) -> {
                     buf.writeResourceLocation(id);
@@ -153,6 +159,8 @@ public final class NmsNetwork {
                 boolean installTime = buf.readBoolean();
                 int installTicks = buf.readVarInt();
                 int maxInstalled = buf.readVarInt();
+                boolean teachEnabled = buf.readBoolean();
+                int teachRange = buf.readVarInt();
                 int n = buf.readVarInt();
                 Map<ResourceLocation, SpellTimes.Entry> times = new HashMap<>();
                 for (int i = 0; i < n; i++) {
@@ -160,9 +168,40 @@ public final class NmsNetwork {
                     times.put(id, new SpellTimes.Entry(buf.readVarInt() - 1, buf.readVarInt() - 1));
                 }
                 return new NmsPayloads.SyncSettings(learnTime, base, perLevel, installTime,
-                    installTicks, maxInstalled, times);
+                    installTicks, maxInstalled, teachEnabled, teachRange, times);
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncSettings(m); ctx.get().setPacketHandled(true); })
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.TeachRequest.class, 11, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> {
+                buf.writeUUID(m.target());
+                buf.writeResourceLocation(m.spellId());
+                buf.writeVarInt(m.level());
+            })
+            .decoder(buf -> new NmsPayloads.TeachRequest(
+                buf.readUUID(), buf.readResourceLocation(), buf.readVarInt()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.teachRequest(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.TeachOffer.class, 12, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((m, buf) -> {
+                buf.writeUUID(m.teacher());
+                buf.writeUtf(m.teacherName(), 64);
+                buf.writeResourceLocation(m.spellId());
+                buf.writeVarInt(m.level());
+                buf.writeVarInt(m.ticks());
+            })
+            .decoder(buf -> new NmsPayloads.TeachOffer(
+                buf.readUUID(), buf.readUtf(64), buf.readResourceLocation(),
+                buf.readVarInt(), buf.readVarInt()))
+            .consumerMainThread((m, ctx) -> { NmsClientData.onTeachOffer(m); ctx.get().setPacketHandled(true); })
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.TeachAnswer.class, 13, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> buf.writeBoolean(m.accept()))
+            .decoder(buf -> new NmsPayloads.TeachAnswer(buf.readBoolean()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.teachAnswer(m, sp)))
             .add();
     }
 
@@ -176,6 +215,8 @@ public final class NmsNetwork {
             NmsGameRules.installTakesTime(level),
             NmsGameRules.installTimeTicks(level),
             NmsGameRules.maxInstalled(level),
+            NmsGameRules.teachEnabled(level),
+            NmsGameRules.teachRange(level),
             SpellTimesReload.active().view()));
     }
 
