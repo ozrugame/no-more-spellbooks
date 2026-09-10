@@ -15,7 +15,10 @@ minecraft {
     copyIdeResources = true
     runs {
         configureEach {
-            workingDirectory project.file('run')
+            // Overridable so a second client can run alongside the first without the two of them
+            // fighting over one options.txt and one logs/latest.log:
+            //   ./gradlew runClient -PnmsRunDir=run/learner -PnmsUser=Learner
+            workingDirectory project.file(project.findProperty('nmsRunDir') ?: 'run')
             // Iron's ships a production-only mixin refmap: both the default and the "searge" set
             // hold SRG names (m_7307_ = Entity.isAlliedTo). Dev runs on official mappings, so
             // without this Mixin looks for m_7307_ on an official-named Entity, finds nothing, and
@@ -25,7 +28,12 @@ minecraft {
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
         }
-        client {}
+        client {
+            // Forge's dev launcher calls every client "Dev", and offline-mode UUIDs are derived
+            // from the username, so a second client on the same server kicks the first ("You
+            // logged in from another location"). Each client needs its own -PnmsUser.
+            args '--username', (project.findProperty('nmsUser') ?: 'Dev')
+        }
         server { args '--nogui' }
     }
 }
