@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.3.0'
+version = '1.4.0'
 group = 'com.nms.nomorespellbooks'
 base { archivesName = 'nomorespellbooks' }
 
@@ -81,20 +81,28 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+// The mod version lives in exactly one place, `version` above: mods.toml used to carry its own copy
+// and drifted a release behind it.
+tasks.named('processResources', ProcessResources).configure {
+    var props = [mod_version: project.version]
+    inputs.properties props
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }
 
-// CurseForge/Modrinth-style release file name: nomorespellbooks-1.1.0-forge+neoforge1.20.1.jar
+// CurseForge/Modrinth-style release file name: nomorespellbooks-1.4.0-forge+neoforge1.20.1.jar
 tasks.named('jar', Jar).configure {
-    archiveVersion = '1.3.0-forge+neoforge1.20.1'
+    archiveVersion = "${project.version}-forge+neoforge1.20.1"
     manifest {
         attributes([
             'Specification-Title'    : 'nomorespellbooks',
             'Specification-Vendor'   : 'nomorespellbooks',
             'Specification-Version'  : '1',
             'Implementation-Title'   : 'No More Spellbooks',
-            'Implementation-Version' : '1.3.0',
+            'Implementation-Version' : project.version,
             'Implementation-Vendor'  : 'nomorespellbooks'
         ])
     }
