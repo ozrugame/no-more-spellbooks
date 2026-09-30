@@ -48,7 +48,7 @@ repositories {
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.4.9'
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.23'
     // Iron's Spells + Curios API for compile only; deobf to dev (official) mappings.
     // IMPORTANT: compile against the Iron's build that 1.20.1 players actually run today. The
     // 1.20.1 3.x line did NOT stop at 3.4 — it continued to 3.16.x (still geckolib-based) and
@@ -56,19 +56,20 @@ dependencies {
     // List<SpellSlot>, and spellbook mutation moved onto ISpellContainerMutable). Compiling against
     // the stale 3.4.0.9 jar produced bytecode that hit a ClassCastException/NoSuchMethodError at
     // runtime on 3.15+/3.16.x (e.g. the "Learn" tab crashed reading a scroll).
-    compileOnly fg.deobf('libs:irons_spellbooks:1.20.1-3.16.1')
+    compileOnly fg.deobf('libs:irons_spellbooks:1.20.1-3.16.3')
     compileOnly fg.deobf('libs:curios-forge:5.14.1+1.20.1')
-    compileOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.3')
+    compileOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.4')
     // The same mods on the dev runtime classpath. They are mandatory dependencies in mods.toml, so
     // without this both runClient and runServer abort during mod loading with "Missing or
     // unsupported mandatory dependencies". Unlike the 1.21.1 NeoForge build, these production jars
     // must go through fg.deobf: dev runs use official mappings while the shipped jars are SRG.
     // The set is Iron's own mandatory dependency closure from its mods.toml, not just our two:
-    // geckolib 4.8.3 (Iron's 3.16.1 requires [4.8.2,)), plus irons_lib and playeranimator.
-    runtimeOnly fg.deobf('libs:irons_spellbooks:1.20.1-3.16.1')
+    // geckolib (Iron's 3.16.3 requires [4.8.2,)), irons_lib (3.16.3 requires 2.x — 3.16.1 wanted
+    // 1.x, so the two move together), and playeranimator.
+    runtimeOnly fg.deobf('libs:irons_spellbooks:1.20.1-3.16.3')
     runtimeOnly fg.deobf('libs:curios-forge:5.14.1+1.20.1')
-    runtimeOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.3')
-    runtimeOnly fg.deobf('libs:irons_lib:1.20.1-1.1.0')
+    runtimeOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.4')
+    runtimeOnly fg.deobf('libs:irons_lib:1.20.1-2.2.0')
     runtimeOnly fg.deobf('libs:player-animation-lib-forge:1.0.2-rc1+1.20')
 
     // Unit tests for the pure-logic classes (no Minecraft on the test classpath).
