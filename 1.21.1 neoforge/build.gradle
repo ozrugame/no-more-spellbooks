@@ -14,7 +14,10 @@ tasks.named('jar') {
 
 neoForge {
     version = project.neo_version
-    runs { client { client() } }
+    runs {
+        client { client() }
+        server { server(); programArgument "--nogui" }
+    }
     mods { nomorespellbooks { sourceSet sourceSets.main } }
 }
 
@@ -25,11 +28,13 @@ repositories {
 dependencies {
     // Iron's Spells + Curios + GeckoLib for compile only, from the local libs/ folder.
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
-    // The same jars on the dev client's runtime classpath. They are hard dependencies in
-    // neoforge.mods.toml, so without this `runClient` fails mod loading before the game starts.
+    // The same jars on every dev run (client and server). They are hard dependencies in
+    // neoforge.mods.toml, so without this a run fails mod loading before the game starts. They go
+    // on runtimeOnly, not additionalRuntimeClasspath: FML only discovers mods on the run's main
+    // classpath, so the "additional" one left a dedicated server reporting them [MISSING].
     // Production mod jars load as-is here: 1.21.1 uses the same (official) mappings in dev and at
     // runtime, so no deobfuscation step is needed — unlike the 1.20.1 Forge build.
-    clientAdditionalRuntimeClasspath fileTree(dir: 'libs', include: ['*.jar'])
+    runtimeOnly fileTree(dir: 'libs', include: ['*.jar'])
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
