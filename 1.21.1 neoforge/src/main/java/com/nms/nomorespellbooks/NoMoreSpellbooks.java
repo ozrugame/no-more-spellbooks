@@ -31,6 +31,7 @@ public class NoMoreSpellbooks {
         modBus.addListener(this::commonSetup);
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.command.NmsCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onLogout);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
         NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
@@ -84,6 +85,12 @@ public class NoMoreSpellbooks {
             com.nms.nomorespellbooks.network.NmsSettings.sendTo(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
         }
+    }
+
+    /** Drop the player's teach offers and end a teaching session they were half of. */
+    private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.network.NmsServerHandler.onLogout(sp);
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
