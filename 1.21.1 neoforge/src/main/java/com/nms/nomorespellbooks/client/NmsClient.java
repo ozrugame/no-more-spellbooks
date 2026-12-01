@@ -34,6 +34,15 @@ public final class NmsClient {
         // Progress is animated locally; the codex reads the countdown live while rendering, so this
         // deliberately does not mark the client data dirty.
         com.nms.nomorespellbooks.client.NmsClientData.tickTask();
+        com.nms.nomorespellbooks.client.NmsClientData.tickOffer();
+        var offer = com.nms.nomorespellbooks.client.NmsClientData.pendingOffer;
+        // Only pop the prompt when it is safe and unobtrusive: no other screen open (chest, anvil,
+        // chat, death screen...) and the player is not dead or dying. Otherwise the offer stays
+        // pending — its countdown keeps running server-side — and a later tick shows it once the coast
+        // is clear, or it simply lapses.
+        if (offer != null && mc.screen == null && !mc.player.isDeadOrDying()) {
+            mc.setScreen(new com.nms.nomorespellbooks.client.ui.TeachOfferScreen(offer));
+        }
         // Auto-refresh an open Codex/Learn screen when freshly-synced data arrives, so a single
         // action shows up immediately instead of needing a second click. NmsClientData stays
         // dist-safe (no client imports); the rebuild happens here, on the client only.
@@ -50,5 +59,16 @@ public final class NmsClient {
         return com.nms.nomorespellbooks.Config.uiStyle() == 1
             ? new com.nms.nomorespellbooks.client.ui.BookCodexScreen()
             : new com.nms.nomorespellbooks.client.ui.CodexScreen();
+    }
+
+    /**
+     * Drop any stale offer state on the way out of a world. Without this, {@code tickOffer()} freezes
+     * the countdown at the main menu (it sits behind the {@code mc.player == null} guard above) and
+     * rejoining any world would pop a prompt whose Accept the server would silently ignore, since the
+     * offer is long gone server-side.
+     */
+    @SubscribeEvent
+    public static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
+        com.nms.nomorespellbooks.client.NmsClientData.clearOffer();
     }
 }
