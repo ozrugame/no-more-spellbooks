@@ -32,6 +32,8 @@ public class NoMoreSpellbooks {
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.command.NmsCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
         NeoForge.EVENT_BUS.addListener(this::onLogout);
+        // LOWEST, and skipped once cancelled: a mod that saves the player from death runs first.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
         NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
@@ -91,6 +93,12 @@ public class NoMoreSpellbooks {
     private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp)
             com.nms.nomorespellbooks.network.NmsServerHandler.onLogout(sp);
+    }
+
+    /** End a teaching session the dying player was half of, before the task is copied on death. */
+    private void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.network.NmsServerHandler.onDeath(sp);
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {

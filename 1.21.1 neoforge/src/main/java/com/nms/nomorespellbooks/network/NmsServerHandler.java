@@ -418,6 +418,8 @@ public final class NmsServerHandler {
     static boolean teachStillPossible(ServerPlayer teacher, ServerPlayer learner,
                                       ResourceLocation id, int level) {
         if (!NmsGameRules.teachEnabled(teacher.level())) return false;
+        // A dead player is still in the player list and still ticking until they respawn.
+        if (!teacher.isAlive() || !learner.isAlive()) return false;
         AbstractSpell spell = IronsSpellsBridge.spell(id);
         if (spell == null) return false;
         if (learner.level() != teacher.level()) return false;
@@ -431,11 +433,26 @@ public final class NmsServerHandler {
     public static void onLogout(ServerPlayer player) {
         if (player == null) return;
         TeachOffers.forget(player.getUUID());
+        endSessionOf(player);
+    }
+
+    /**
+     * Death ends a teaching session for both players, as logout does. Without this the lesson kept
+     * counting down while the teacher lay dead, and the session task survived into the respawn
+     * because the task attachment is copied on death.
+     */
+    public static void onDeath(ServerPlayer player) {
+        if (player == null) return;
+        if (endSessionOf(player)) syncTo(player);
+    }
+
+    /** Clear this player's half of a teaching session, if any, and tell the partner. */
+    private static boolean endSessionOf(ServerPlayer player) {
         SpellTask task = NmsAttachments.task(player).get();
-        if (task != null && task.isSession()) {
-            NmsAttachments.task(player).clear();
-            endSession(player, task);
-        }
+        if (task == null || !task.isSession()) return false;
+        NmsAttachments.task(player).clear();
+        endSession(player, task);
+        return true;
     }
 
     /** Grant the taught spell, end both halves of the session, and tell both players. */

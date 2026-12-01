@@ -260,6 +260,7 @@ Run from `1.21.1 neoforge/`, each in its own terminal: `./gradlew runServer`, `.
 
 - [ ] The 9 steps of `1.20.1 forge+neoforge/docs/superpowers/plans/2026-09-04-teach-spell.md`, Task 12 Step 5, all as expected there.
 - [ ] Teacher logs out mid-session; the learner's task ends with the interrupted message and nothing is granted.
+- [ ] Teacher dies mid-session (`/kill Teacher`); the learner's task ends at once with the interrupted message, nothing is granted, and after respawning the teacher has no task. Same with the learner dying.
 - [ ] Ink: teach Lv 3 → learner unlearns → **no ink**. Learner learns the same spell from a Lv 5 scroll → unlearns → ink at the Lv 2 tier (`halfLevel(5)`).
 - [ ] Unlearn all with one taught and one scroll spell refunds only the scroll spell.
 - [ ] A world saved by the 1.3.0 build loads; learned spells are intact and unlearning one still refunds ink.
