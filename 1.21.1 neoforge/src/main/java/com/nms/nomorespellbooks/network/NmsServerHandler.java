@@ -9,8 +9,10 @@ import com.nms.nomorespellbooks.data.NmsAttachments;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
 import com.nms.nomorespellbooks.data.TeachOffers;
+import com.nms.nomorespellbooks.data.UnpaidLevels;
 import com.nms.nomorespellbooks.logic.InkRefund;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.PaidLevels;
 import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.world.NmsGameRules;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -269,7 +271,7 @@ public final class NmsServerHandler {
 
     /** Grant the spell and consume the scroll. Shared by the instant path and task completion. */
     private static void finishLearn(ServerPlayer player, int slot, ResourceLocation id, int level) {
-        NmsAttachments.learned(player).learn(id, level);
+        learnPaid(player, id, level);
         IronsSpellsBridge.markIronsLearned(player, id);
         if (Config.consumeScrollOnLearn()
             && slot >= 0 && slot < player.getInventory().getContainerSize()) {
@@ -438,7 +440,7 @@ public final class NmsServerHandler {
 
     /** Grant the taught spell, end both halves of the session, and tell both players. */
     static void finishTeach(ServerPlayer teacher, ServerPlayer learner, ResourceLocation id, int level) {
-        NmsAttachments.learned(learner).learn(id, level);
+        learnTaught(learner, id, level);
         IronsSpellsBridge.markIronsLearned(learner, id);
         NmsAttachments.task(learner).clear();
         NmsAttachments.task(teacher).clear();
@@ -464,7 +466,7 @@ public final class NmsServerHandler {
         int level = requestedLevel <= 0 ? max : Math.max(min, Math.min(requestedLevel, max));
         LearnedSpells learned = NmsAttachments.learned(player);
         int before = learned.cap(id);
-        learned.learn(id, level);
+        learnPaid(player, id, level);
         IronsSpellsBridge.markIronsLearned(player, id);
         return level > before;
     }
@@ -499,7 +501,7 @@ public final class NmsServerHandler {
                 if (locked && onlyId != null) refuse(player, IronsSpellsBridge.lockedMessage(spell));
                 continue;
             }
-            learned.learn(info.spellId(), info.level());
+            learnPaid(player, info.spellId(), info.level());
             IronsSpellsBridge.markIronsLearned(player, info.spellId());
             if (Config.consumeScrollOnLearn()) stack.shrink(1);
             count++;
@@ -512,7 +514,10 @@ public final class NmsServerHandler {
         LearnedSpells learned = NmsAttachments.learned(player);
         int cap = learned.cap(id);
         boolean had = cap > 0;
-        if (had) refundInk(player, id, cap);
+        UnpaidLevels unpaid = NmsAttachments.unpaid(player);
+        int paid = PaidLevels.paid(unpaid.get(id), cap);
+        if (had && paid > 0) refundInk(player, id, paid);
+        unpaid.set(id, null);
         learned.unlearn(id);
         NmsAttachments.installed(player).remove(id);
         return had;
@@ -522,7 +527,12 @@ public final class NmsServerHandler {
     public static int unlearnAllSpells(ServerPlayer player) {
         LearnedSpells learned = NmsAttachments.learned(player);
         var snapshot = learned.view(); // immutable copy: refund before clearing
-        for (var e : snapshot.entrySet()) refundInk(player, e.getKey(), e.getValue());
+        UnpaidLevels unpaid = NmsAttachments.unpaid(player);
+        for (var e : snapshot.entrySet()) {
+            int paid = PaidLevels.paid(unpaid.get(e.getKey()), e.getValue());
+            if (paid > 0) refundInk(player, e.getKey(), paid);
+        }
+        unpaid.clear();
         learned.clear();
         NmsAttachments.installed(player).clear();
         NmsAttachments.task(player).clear();
@@ -535,11 +545,29 @@ public final class NmsServerHandler {
      * caller. {@code giveItemToPlayer} drops at the player's feet when the inventory is full, so a
      * full inventory never blocks an unlearn.
      */
-    private static void refundInk(ServerPlayer player, ResourceLocation id, int learnedLevel) {
+    /** Learn by a paid route (a scroll, or an op command) and keep the ink guard's record in step. */
+    private static void learnPaid(ServerPlayer player, ResourceLocation id, int level) {
+        LearnedSpells learned = NmsAttachments.learned(player);
+        UnpaidLevels unpaid = NmsAttachments.unpaid(player);
+        int before = learned.cap(id);
+        learned.learn(id, level);
+        unpaid.set(id, PaidLevels.afterPaidLearn(unpaid.get(id), before, level, learned.cap(id)));
+    }
+
+    /** Learn by being taught, which is free, so the taught levels never refund ink on unlearn. */
+    private static void learnTaught(ServerPlayer learner, ResourceLocation id, int level) {
+        LearnedSpells learned = NmsAttachments.learned(learner);
+        UnpaidLevels unpaid = NmsAttachments.unpaid(learner);
+        int before = learned.cap(id);
+        learned.learn(id, level);
+        unpaid.set(id, PaidLevels.afterTaught(unpaid.get(id), before, learned.cap(id)));
+    }
+
+    private static void refundInk(ServerPlayer player, ResourceLocation id, int paidLevel) {
         if (!Config.refundInkOnUnlearn()) return;
         AbstractSpell spell = IronsSpellsBridge.spell(id);
         if (spell == null) return;
-        ItemStack ink = IronsSpellsBridge.inkForSpellAtLevel(spell, InkRefund.halfLevel(learnedLevel));
+        ItemStack ink = IronsSpellsBridge.inkForSpellAtLevel(spell, InkRefund.halfLevel(paidLevel));
         if (ink == null || ink.isEmpty()) return;
         net.neoforged.neoforge.items.ItemHandlerHelper.giveItemToPlayer(player, ink);
     }

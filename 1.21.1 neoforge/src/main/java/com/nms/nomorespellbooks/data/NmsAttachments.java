@@ -32,8 +32,20 @@ public final class NmsAttachments {
             .copyOnDeath()
             .build());
 
+    /**
+     * Levels a scroll did not pay for, so unlearning refunds ink only for what was paid. Copied on
+     * death so dying cannot turn taught levels into refundable ones.
+     */
+    public static final Supplier<AttachmentType<UnpaidLevels>> UNPAID =
+        TYPES.register("unpaid_levels", () -> AttachmentType
+            .<UnpaidLevels>builder((Supplier<UnpaidLevels>) UnpaidLevels::new)
+            .serialize(UnpaidLevels.CODEC)
+            .copyOnDeath()
+            .build());
+
     public static LearnedSpells learned(Player p) { return p.getData(LEARNED.get()); }
     public static InstalledSpells installed(Player p) { return p.getData(INSTALLED.get()); }
+    public static UnpaidLevels unpaid(Player p) { return p.getData(UNPAID.get()); }
 
     /**
      * The player's in-progress learn/install task, when the world's game rules make those take time.
