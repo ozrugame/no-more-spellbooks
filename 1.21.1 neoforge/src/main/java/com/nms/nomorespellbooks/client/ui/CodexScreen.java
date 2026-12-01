@@ -72,15 +72,17 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         int pad = 6;
         int tabY = top + 22;
         int tabH = 16;
-        int tabW = (WIN_W - pad * 2 - 8) / 3;
+
+        Tab[] tabs = CodexController.visibleTabs();
+        if (controller.tab() == Tab.TEACH && tabs.length == 3) controller.tab(Tab.INSTALLED);
+        int tabW = (WIN_W - pad * 2 - 4 * (tabs.length - 1)) / tabs.length;
 
         tabButtons.clear();
-        tabButtons.add(addRenderableWidget(new PanelButton(left + pad, tabY, tabW, tabH,
-            Component.literal("Installed"), () -> switchTab(Tab.INSTALLED))));
-        tabButtons.add(addRenderableWidget(new PanelButton(left + pad + (tabW + 4), tabY, tabW, tabH,
-            Component.literal("Learned"), () -> switchTab(Tab.LEARNED))));
-        tabButtons.add(addRenderableWidget(new PanelButton(left + pad + (tabW + 4) * 2, tabY, tabW, tabH,
-            Component.literal("Learn"), () -> switchTab(Tab.LEARN))));
+        for (int i = 0; i < tabs.length; i++) {
+            final Tab tab = tabs[i];
+            tabButtons.add(addRenderableWidget(new PanelButton(left + pad + (tabW + 4) * i, tabY, tabW, tabH,
+                Component.literal(CodexController.tabLabel(tab)), () -> switchTab(tab))));
+        }
 
         int searchY = tabY + tabH + 4;
         int searchH = 14;
@@ -111,10 +113,9 @@ public class CodexScreen extends Screen implements NmsRefreshable {
     }
 
     private void syncTabSelection() {
-        if (tabButtons.size() == 3) {
-            tabButtons.get(0).selected(controller.tab() == Tab.INSTALLED);
-            tabButtons.get(1).selected(controller.tab() == Tab.LEARNED);
-            tabButtons.get(2).selected(controller.tab() == Tab.LEARN);
+        Tab[] tabs = CodexController.visibleTabs();
+        for (int i = 0; i < tabButtons.size() && i < tabs.length; i++) {
+            tabButtons.get(i).selected(controller.tab() == tabs[i]);
         }
     }
 
@@ -259,6 +260,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
             case INSTALLED -> right - (this.font.width("Remove") + 8) - 4 - 14 - 2 - 14;
             case LEARNED -> right - installLabelWidth(row) - 4 - (this.font.width("Unlearn") + 8);
             case LEARN -> right - (this.font.width(learnLabel(row)) + 10);
+            case TEACH -> right - (this.font.width("Teach") + 8) - 4 - 14 - 2 - 14;
         };
     }
 
@@ -331,6 +333,25 @@ public class CodexScreen extends Screen implements NmsRefreshable {
                 boolean enabled = !row.locked() && !CodexController.busy();
                 out.add(new Ctrl(btnX, cy, btnW, 14, label, enabled,
                     () -> controller.learn(slot, id, level)));
+            }
+            case TEACH -> {
+                int hi = Math.min(row.max(), row.cap());
+                int lo = Math.max(1, row.min());
+                int btnW = this.font.width("Teach") + 8;
+                int btnX = right - btnW;
+                final ResourceLocation id = row.id();
+                final int level = row.level();
+                // One task at a time: an offer sent while researching would be refused anyway.
+                out.add(new Ctrl(btnX, cy, btnW, 14, "Teach", !CodexController.busy(), () -> {
+                    if (this.minecraft != null)
+                        this.minecraft.setScreen(new TeachTargetScreen(id, level, this));
+                }));
+                int plusX = btnX - 4 - 14;
+                out.add(new Ctrl(plusX, cy, 14, 14, "+", level < hi,
+                    () -> controller.setTeachLevel(id, level + 1)));
+                int minusX = plusX - 2 - 14;
+                out.add(new Ctrl(minusX, cy, 14, 14, "-", level > lo,
+                    () -> controller.setTeachLevel(id, level - 1)));
             }
         }
         return out;
