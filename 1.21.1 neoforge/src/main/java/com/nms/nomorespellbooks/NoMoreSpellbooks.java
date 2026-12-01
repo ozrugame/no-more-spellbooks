@@ -44,7 +44,9 @@ public class NoMoreSpellbooks {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
-        PayloadRegistrar r = e.registrar("1");
+        // "2" since 1.4.0 added the teaching payloads: a 1.3.0 client is refused at login rather than
+        // failing on an unknown packet mid-game.
+        PayloadRegistrar r = e.registrar("2");
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);
@@ -56,6 +58,9 @@ public class NoMoreSpellbooks {
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::cancelTask);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.CODEC,     com.nms.nomorespellbooks.client.NmsClientData::onSyncTask);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncSettings);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::teachRequest);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.CODEC,   com.nms.nomorespellbooks.client.NmsClientData::onTeachOffer);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.CODEC,  com.nms.nomorespellbooks.network.NmsServerHandler::teachAnswer);
     }
 
     private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) {

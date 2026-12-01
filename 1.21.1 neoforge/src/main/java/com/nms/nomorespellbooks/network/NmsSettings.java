@@ -23,7 +23,9 @@ public final class NmsSettings {
             NmsGameRules.installTakesTime(level),
             NmsGameRules.installTimeTicks(level),
             NmsGameRules.maxInstalled(level),
-            SpellTimesReload.active().view()));
+            SpellTimesReload.active().view(),
+            NmsGameRules.teachEnabled(level),
+            NmsGameRules.teachRange(level)));
     }
 
     public static void sendToAll(MinecraftServer server) {

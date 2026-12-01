@@ -93,6 +93,10 @@ public final class NmsServerHandler {
         });
     }
 
+    // Replaced by the real handlers in the teaching section.
+    public static void teachRequest(NmsPayloads.TeachRequest p, IPayloadContext ctx) { ctx.enqueueWork(() -> {}); }
+    public static void teachAnswer(NmsPayloads.TeachAnswer p, IPayloadContext ctx) { ctx.enqueueWork(() -> {}); }
+
     public static void cancelTask(NmsPayloads.CancelTask p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> cancelTask((ServerPlayer) ctx.player()));
     }
