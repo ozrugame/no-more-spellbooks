@@ -38,6 +38,7 @@ public class NoMoreSpellbooks {
         // LOWEST, and skipped once cancelled: a mod that saves the player from death runs first.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
+        NeoForge.EVENT_BUS.addListener(this::onClone);
         NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
         // spells cast without any spellbook item or Curios slot — same approach as the 1.20.1 build.
@@ -97,6 +98,13 @@ public class NoMoreSpellbooks {
 
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp) {
+            // First join on 1.5.0+: give the player the server's default slot budget, once, so later
+            // /attribute edits and config changes never overwrite it.
+            if (!com.nms.nomorespellbooks.data.NmsAttachments.slotsInitialized(sp)) {
+                var slots = sp.getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+                if (slots != null) slots.setBaseValue(Config.defaultSpellSlots());
+                com.nms.nomorespellbooks.data.NmsAttachments.markSlotsInitialized(sp);
+            }
             com.nms.nomorespellbooks.network.NmsSettings.sendTo(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
         }
@@ -112,6 +120,14 @@ public class NoMoreSpellbooks {
     private void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp)
             com.nms.nomorespellbooks.network.NmsServerHandler.onDeath(sp);
+    }
+
+    /** Keep the spell_slots base across death; vanilla rebuilds attribute bases on respawn. */
+    private void onClone(PlayerEvent.Clone e) {
+        if (!e.isWasDeath()) return;
+        var from = e.getOriginal().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+        var to = e.getEntity().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+        if (from != null && to != null) to.setBaseValue(from.getBaseValue());
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
