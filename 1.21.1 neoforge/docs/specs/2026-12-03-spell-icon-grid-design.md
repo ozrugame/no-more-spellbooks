@@ -64,9 +64,9 @@ Search...
   `Page x/y` footer stay.
 - The search box stays and filters the icons on every tab. Reordering is disabled while a search
   is active (as today), because the player would not see the full order.
-- **Loadout count.** On the Installed tab only, and only when `nmsMaxInstalledSpells` limits the
-  loadout, a line above the icons reads `Installed 3 / 10`. It moves off the panel title bar and
-  the book footer. (Once slot cost lands, this line shows slots used / slot budget.)
+- **Slot count.** On the Installed tab only, and only when the player's slot budget is limited
+  (see the slot cost design), a line above the icons reads `Slots 4 / 6` (slots used / budget). It
+  moves off the panel title bar and the book footer.
 
 ### Icon decorations (builder's call on exact pixels)
 
@@ -117,7 +117,7 @@ longer on that tab (uninstalled, unlearned, scroll gone), it closes back to the 
 - Dropping on a valid tab sends the action and stays on the current tab.
 - The client pre-checks what it can see and, when a drop would be refused, does nothing and shows
   a one-line reason in the codex footer for a few seconds instead of sending it: loadout full
-  (Installed cap), another task already running, spell locked. The server still validates
+  (slot budget), another task already running, spell locked. The server still validates
   everything and keeps its own messages.
 - Installing by drag uses the spell's chosen level (below), or the effective cap if none is saved. Learning by drag uses the scroll's level and slot.
 - Uninstall by dropping outside the panel: "outside" means the release point is outside the codex
