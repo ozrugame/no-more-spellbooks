@@ -1,5 +1,58 @@
 # Changelog
 
+## 1.5.0
+
+The Spell Codex is rebuilt around spell icons, and the loadout limit becomes a per-player slot
+budget that modpacks can shape.
+
+> **Upgrading:** the `nmsMaxInstalledSpells` game rule is gone. A world that used it has no
+> install limit after updating until you turn on `enableSpellSlots` in
+> `config/nomorespellbooks-common.toml` (see below). A 1.4.x client cannot join a 1.5.0 server.
+
+### Changed
+
+**Every codex tab is a grid of spell icons**, ten to a row with no grid lines; more rows scroll
+(panel style) or turn pages (book style). Hover an icon for its name and level; click it for a
+detail popup with the full spell stats and that tab's actions — Remove, Install and Unlearn, Learn,
+or Teach. The per-row buttons and the `≡` grip are gone.
+
+**Drag icons to act.** On Installed, drag an icon to a new place to reorder the spell wheel. Drag an
+installed spell onto the Learned tab, or out of the codex, to unequip it. Drag a learned spell onto
+the Installed tab to install it, or a scroll from the Learn tab onto the Learned tab to learn it. A
+tab that accepts the icon you are holding is outlined; a drop that cannot happen says why at the
+bottom of the codex.
+
+**Each spell remembers its level.** The level you pick for a spell — in its Learned popup or with
+`-`/`+` on an installed spell — is saved, used when you install it, and kept if you unequip and
+re-install it.
+
+### Added
+
+**Teaching locks the codex.** New game rule `nmsSpellTeachLocksCodex` (default `true`): while you
+are teaching or being taught, you can look at the codex and cancel the lesson, but nothing else
+until it finishes. Set it to `false` to allow other changes during a lesson.
+
+**Spell slots.** With `enableSpellSlots = true` in the common config, each installed spell costs
+slots and a player's budget is the new `nomorespellbooks:spell_slots` attribute — items, curios,
+effects and `/attribute` can raise or lower it during play. Players start with `defaultSpellSlots`
+(default 10), applied once on their first join; for players who already joined, use
+`/attribute <player> nomorespellbooks:spell_slots base set <n>`. If the budget drops below what is
+installed, nothing is removed, but nothing more can be installed until it fits again.
+
+**Spell costs from datapacks.** `data/<namespace>/nms_spell_costs/*.json` sets how many slots a
+spell takes — one cost for every level, or a cost per level range. Spells not listed cost 1.
+
+```json
+{ "values": {
+  "irons_spellbooks:fireball":    { "cost": 2 },
+  "irons_spellbooks:blood_slash": { "costs": { "1": 1, "4": 2, "7": 3 } }
+} }
+```
+
+### Removed
+
+The `nmsMaxInstalledSpells` game rule (replaced by spell slots).
+
 ## 1.4.0
 
 Spells can now be passed from one player to another. Anyone who knows a spell can teach it, and it
