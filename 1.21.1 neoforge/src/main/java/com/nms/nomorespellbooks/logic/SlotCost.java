@@ -2,6 +2,7 @@ package com.nms.nomorespellbooks.logic;
 
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.TreeMap;
 
 /**
  * Spell slot arithmetic. A spell's cost comes from the datapack cost table: one flat cost, or a cost
@@ -46,5 +47,30 @@ public final class SlotCost {
      */
     public static boolean fitsLevelChange(boolean enabled, int budget, int used, int oldCost, int newCost) {
         return !enabled || newCost <= oldCost || used - oldCost + newCost <= budget;
+    }
+
+    /** A flat cost from a pack file; throws for a negative cost. */
+    public static int checkCost(int cost) {
+        if (cost < 0) throw new IllegalArgumentException("cost must be >= 0, got " + cost);
+        return cost;
+    }
+
+    /**
+     * Level ranges from a pack file ({@code "fromLevel" -> cost}); throws when a key is not a whole
+     * number of at least 1 or a cost is negative.
+     */
+    public static NavigableMap<Integer, Integer> parseRanges(Map<String, Integer> raw) {
+        NavigableMap<Integer, Integer> out = new TreeMap<>();
+        for (Map.Entry<String, Integer> e : raw.entrySet()) {
+            int level;
+            try {
+                level = Integer.parseInt(e.getKey().trim());
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("level \"" + e.getKey() + "\" is not a number");
+            }
+            if (level < 1) throw new IllegalArgumentException("level must be >= 1, got " + level);
+            out.put(level, checkCost(e.getValue()));
+        }
+        return out;
     }
 }

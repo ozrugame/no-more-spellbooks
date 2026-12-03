@@ -75,6 +75,19 @@ public final class NmsServerHandler {
         });
     }
 
+    /** Remember the level a player picked for a learned spell, clamped into its range. */
+    public static void setChosenLevel(NmsPayloads.SetChosenLevel p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            AbstractSpell spell = IronsSpellsBridge.spell(p.spellId());
+            int cap = NmsAttachments.learned(player).cap(p.spellId());
+            if (spell == null || !InstallRules.canInstall(cap)) return;
+            NmsAttachments.chosen(player).set(p.spellId(), InstallRules.clampLevel(p.level(),
+                IronsSpellsBridge.spellMin(spell), IronsSpellsBridge.spellMax(spell), cap));
+            syncTo(player);
+        });
+    }
+
     public static void reorder(NmsPayloads.ReorderInstalled p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) ctx.player();
@@ -611,11 +624,6 @@ public final class NmsServerHandler {
 
         InstalledSpells installed = NmsAttachments.installed(player);
         boolean already = installed.find(id).isPresent();
-        int max = NmsGameRules.maxInstalled(player.level());
-        if (!InstallRules.fitsInstallCap(max, installed.entries().size(), already)) {
-            refuse(player, Component.translatable("message.nomorespellbooks.install_cap", max));
-            return;
-        }
 
         int ticks = already ? 0 : installTicks(player);
         if (ticks > 0) {
@@ -635,9 +643,6 @@ public final class NmsServerHandler {
         int cap = learned.cap(id);
         if (!InstallRules.canInstall(cap)) return;
         InstalledSpells installed = NmsAttachments.installed(player);
-        boolean already = installed.find(id).isPresent();
-        int max = NmsGameRules.maxInstalled(player.level());
-        if (!InstallRules.fitsInstallCap(max, installed.entries().size(), already)) return;
         int level = InstallRules.clampLevel(requested, IronsSpellsBridge.spellMin(spell),
             IronsSpellsBridge.spellMax(spell), cap);
         installed.put(id, level);
@@ -688,6 +693,7 @@ public final class NmsServerHandler {
         InstalledSpells in = NmsAttachments.installed(player);
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncLearned(l.view()));
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncInstalled(in.entries()));
+        PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncChosenLevels(NmsAttachments.chosen(player).view()));
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncTask(
             Optional.ofNullable(NmsAttachments.task(player).get())));
         // Casting works via SpellSelectionHandler (installed spells are injected into Iron's spell

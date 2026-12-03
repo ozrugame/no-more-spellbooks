@@ -1,6 +1,7 @@
 package com.nms.nomorespellbooks.client;
 
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellCosts;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import com.nms.nomorespellbooks.network.NmsPayloads;
@@ -29,7 +30,11 @@ public final class NmsClientData {
     public static volatile int learnTicksPerLevel = 200;
     public static volatile boolean installTakesTime = false;
     public static volatile int installTicks = 100;
-    public static volatile int maxInstalled = 0;
+    public static volatile boolean teachLocksCodex = true;
+    public static volatile boolean slotsEnabled = false;
+    public static volatile SpellCosts costs = SpellCosts.EMPTY;
+    /** The player's chosen level per spell, as last synced. */
+    public static final Map<ResourceLocation, Integer> CHOSEN = new HashMap<>();
     public static volatile boolean teachEnabled = true;
     public static volatile int teachRange = 8;
     public static volatile SpellTimes times = SpellTimes.EMPTY;
@@ -69,6 +74,10 @@ public final class NmsClientData {
         });
     }
 
+    public static void onSyncChosen(NmsPayloads.SyncChosenLevels p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> { CHOSEN.clear(); CHOSEN.putAll(p.levels()); dirty = true; });
+    }
+
     public static void onSyncTask(NmsPayloads.SyncTask p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             SpellTask before = task;
@@ -88,9 +97,11 @@ public final class NmsClientData {
             learnTicksPerLevel = p.learnTicksPerLevel();
             installTakesTime = p.installTakesTime();
             installTicks = p.installTicks();
-            maxInstalled = p.maxInstalled();
             teachEnabled = p.teachEnabled();
             teachRange = p.teachRange();
+            teachLocksCodex = p.teachLocksCodex();
+            slotsEnabled = p.slotsEnabled();
+            costs = new SpellCosts(p.costs());
             times = new SpellTimes(p.times());
             dirty = true;
         });

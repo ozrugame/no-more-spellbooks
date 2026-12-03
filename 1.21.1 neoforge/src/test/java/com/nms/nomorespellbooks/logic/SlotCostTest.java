@@ -8,6 +8,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SlotCostTest {
@@ -79,5 +80,23 @@ class SlotCostTest {
     void raisingALevelMustFit() {
         assertFalse(SlotCost.fitsLevelChange(true, 5, 5, 1, 2));
         assertTrue(SlotCost.fitsLevelChange(true, 6, 5, 1, 2));
+    }
+
+    @Test
+    void parsesRangeKeysAsLevels() {
+        assertEquals(new TreeMap<>(Map.of(1, 1, 4, 2)), SlotCost.parseRanges(Map.of("1", 1, "4", 2)));
+    }
+
+    @Test
+    void rejectsBadRanges() {
+        assertThrows(IllegalArgumentException.class, () -> SlotCost.parseRanges(Map.of("x", 2)));
+        assertThrows(IllegalArgumentException.class, () -> SlotCost.parseRanges(Map.of("0", 2)));
+        assertThrows(IllegalArgumentException.class, () -> SlotCost.parseRanges(Map.of("2", -1)));
+    }
+
+    @Test
+    void rejectsNegativeFlatCost() {
+        assertThrows(IllegalArgumentException.class, () -> SlotCost.checkCost(-1));
+        assertEquals(0, SlotCost.checkCost(0));
     }
 }

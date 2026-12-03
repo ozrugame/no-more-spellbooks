@@ -52,29 +52,9 @@ class InstallRulesTest {
         assertFalse(InstallRules.isLearnable(false, 4, 3));  // downgrade
     }
 
-    @Test
-    void fitsInstallCap_alreadyInstalledAlwaysFits() {
-        assertTrue(InstallRules.fitsInstallCap(3, 3, true));  // at cap, but re-levelling
-        assertTrue(InstallRules.fitsInstallCap(1, 9, true));  // over cap, still allowed
-    }
 
-    @Test
-    void fitsInstallCap_zeroOrLessMeansUnlimited() {
-        assertTrue(InstallRules.fitsInstallCap(0, 999, false));
-        assertTrue(InstallRules.fitsInstallCap(-1, 999, false));
-    }
 
-    @Test
-    void fitsInstallCap_rejectsANewSpellAtOrOverTheCap() {
-        assertFalse(InstallRules.fitsInstallCap(3, 3, false)); // boundary
-        assertFalse(InstallRules.fitsInstallCap(3, 4, false));
-    }
 
-    @Test
-    void fitsInstallCap_allowsANewSpellBelowTheCap() {
-        assertTrue(InstallRules.fitsInstallCap(3, 2, false));  // boundary: one slot left
-        assertTrue(InstallRules.fitsInstallCap(3, 0, false));
-    }
 
     @Test
     void installLevel_withoutAChoiceIsTheEffectiveCap() {
