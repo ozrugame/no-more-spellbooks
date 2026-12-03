@@ -57,7 +57,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         Tab keep = controller.tab();
         int keepScroll = scroll;
         this.rebuildWidgets();
-        controller.tab(keep);
+        controller.restoreTab(keep);
         if (search != null) search.setValue(text);
         rebuildRows();
         this.scroll = clampScroll(keepScroll);

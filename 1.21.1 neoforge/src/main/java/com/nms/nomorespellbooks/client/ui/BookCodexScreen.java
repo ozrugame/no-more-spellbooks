@@ -71,7 +71,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         Tab keep = controller.tab();
         int keepPage = page;
         this.rebuildWidgets();
-        controller.tab(keep);
+        controller.restoreTab(keep);
         if (search != null) search.setValue(text);
         rebuildRows();
         page = keepPage;

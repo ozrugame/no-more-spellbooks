@@ -75,4 +75,17 @@ class TeachRulesTest {
         assertFalse(TeachRules.isDeclineCoolingDown(300L, 100L, 200));
         assertFalse(TeachRules.isDeclineCoolingDown(1000L, 100L, 200));
     }
+
+    @Test
+    void keepsTheTabWhileItIsStillShown() {
+        String[] shown = {"installed", "learned", "learn", "teach"};
+        assertEquals("teach", TeachRules.keepIfShown("teach", shown));
+        assertEquals("learn", TeachRules.keepIfShown("learn", new String[]{"installed", "learned", "learn"}));
+    }
+
+    @Test
+    void fallsBackToTheFirstTabOnceTeachIsHidden() {
+        // Teaching turned off while the codex sat on the Teach tab.
+        assertEquals("installed", TeachRules.keepIfShown("teach", new String[]{"installed", "learned", "learn"}));
+    }
 }
