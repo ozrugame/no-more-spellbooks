@@ -7,6 +7,8 @@
   "button.nomorespellbooks.uninstall": "Remove",
   "label.nomorespellbooks.learned": "Learned",
   "label.nomorespellbooks.installed": "Installed",
+  "label.nomorespellbooks.slots": "Slots %s / %s",
+  "label.nomorespellbooks.slot_cost": "Slot cost: %s",
   "gui.back": "Back",
 
   "gamerule.nmsSpellLearnTakesTime": "Learning a spell takes time",
