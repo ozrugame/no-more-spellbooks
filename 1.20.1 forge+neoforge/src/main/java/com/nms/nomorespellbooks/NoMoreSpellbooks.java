@@ -73,14 +73,18 @@ public class NoMoreSpellbooks {
 
     /** A config edit while the server runs (enableSpellSlots) reaches every open codex at once. */
     private void onConfigReload(net.minecraftforge.fml.event.config.ModConfigEvent.Reloading e) {
-        if (e.getConfig().getSpec() == Config.SPEC)
-            com.nms.nomorespellbooks.network.NmsNetwork.sendSettingsToAll(
-                net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
+        if (e.getConfig().getSpec() == Config.SPEC) {
+            // Config reloads arrive on the file-watcher thread; touch players on the server thread.
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) server.execute(() -> com.nms.nomorespellbooks.network.NmsNetwork.sendSettingsToAll(server));
+        }
     }
 
-    /** Keep the spell_slots base across death; vanilla rebuilds attribute bases on respawn. */
+    /**
+     * Keep the spell_slots base whenever the player entity is recreated — death, and on 1.20.1 also
+     * leaving the End, where vanilla does not carry attributes over.
+     */
     private void onClone(PlayerEvent.Clone e) {
-        if (!e.isWasDeath()) return;
         var from = e.getOriginal().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS.get());
         var to = e.getEntity().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS.get());
         if (from != null && to != null) to.setBaseValue(from.getBaseValue());

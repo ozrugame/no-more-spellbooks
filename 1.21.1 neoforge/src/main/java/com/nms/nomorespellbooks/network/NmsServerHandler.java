@@ -82,7 +82,12 @@ public final class NmsServerHandler {
             if (NmsAttachments.installed(player).find(p.spellId()).isEmpty()) return;
             // Already in the loadout: re-levelling is a tweak to an existing install, not a new one,
             // so it is never put behind the install timer.
-            applyInstall(player, p.spellId(), p.level(), false);
+            if (applyInstall(player, p.spellId(), p.level(), false)) {
+                // Re-levelling an installed spell is the player picking a level: remember it for reinstalls.
+                NmsAttachments.installed(player).find(p.spellId())
+                    .ifPresent(e -> NmsAttachments.chosen(player).set(p.spellId(), e.level()));
+                syncTo(player);
+            }
         });
     }
 
@@ -703,7 +708,6 @@ public final class NmsServerHandler {
         }
 
         installed.put(id, level);
-        NmsAttachments.chosen(player).set(id, level);
         syncTo(player);
         return true;
     }

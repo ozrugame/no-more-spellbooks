@@ -25,6 +25,8 @@
   "gamerule.nmsSpellTeachEnabled.description": "When on, a player who knows a spell can teach it to a nearby player who does not.",
   "gamerule.nmsSpellTeachRange": "Spell teaching range",
   "gamerule.nmsSpellTeachRange.description": "How many blocks apart a teacher and learner may be during timed teaching. 0 means unlimited.",
+  "gamerule.nmsSpellTeachLocksCodex": "Teaching locks the codex",
+  "gamerule.nmsSpellTeachLocksCodex.description": "When on, a player who is teaching or being taught can only look at the codex and cancel the lesson until it ends.",
   "gamerule.nmsSpellLearnTakesTime": "Learning a spell takes time",
   "gamerule.nmsSpellLearnTakesTime.description": "When on, learning a spell from a scroll starts timed research instead of granting it instantly.",
   "gamerule.nmsSpellLearnTimeTicks": "Spell learn time (ticks)",
@@ -35,8 +37,6 @@
   "gamerule.nmsSpellInstallTakesTime.description": "When on, adding a spell to the installed loadout takes time instead of applying instantly.",
   "gamerule.nmsSpellInstallTimeTicks": "Spell install time (ticks)",
   "gamerule.nmsSpellInstallTimeTicks.description": "Ticks needed to install a spell into the loadout.",
-  "gamerule.nmsMaxInstalledSpells": "Maximum installed spells",
-  "gamerule.nmsMaxInstalledSpells.description": "How many spells may be installed at once. 0 means unlimited.",
 
   "message.nomorespellbooks.learn_started": "Studying %s — %s remaining.",
   "message.nomorespellbooks.learn_finished": "Learned %s.",

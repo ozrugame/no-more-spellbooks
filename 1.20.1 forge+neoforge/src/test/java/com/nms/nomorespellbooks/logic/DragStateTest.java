@@ -65,4 +65,13 @@ class DragStateTest {
         assertEquals(DragState.Result.NONE, d.release());
         assertNull(d.key());
     }
+
+    @Test
+    void aNonDraggableIconOnlyEverClicks() {
+        DragState d = new DragState();
+        d.press("a", 10, 10, false);
+        d.move(40, 40);
+        assertFalse(d.dragging());
+        assertEquals(DragState.Result.CLICK, d.release());
+    }
 }

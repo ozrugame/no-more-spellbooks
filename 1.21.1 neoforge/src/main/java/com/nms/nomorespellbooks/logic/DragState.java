@@ -16,10 +16,15 @@ public final class DragState {
     private String key;
     private boolean pressed;
     private boolean dragging;
+    private boolean draggable;
     private double startX, startY;
 
-    public void press(String key, double x, double y) {
+    public void press(String key, double x, double y) { press(key, x, y, true); }
+
+    /** @param draggable false for icons that only open their popup (the Teach tab) */
+    public void press(String key, double x, double y, boolean draggable) {
         this.key = key;
+        this.draggable = draggable;
         this.pressed = true;
         this.dragging = false;
         this.startX = x;
@@ -27,7 +32,7 @@ public final class DragState {
     }
 
     public void move(double x, double y) {
-        if (pressed && !dragging && IconGrid.isDrag(x - startX, y - startY)) dragging = true;
+        if (pressed && draggable && !dragging && IconGrid.isDrag(x - startX, y - startY)) dragging = true;
     }
 
     public boolean pressed() { return pressed; }

@@ -70,7 +70,9 @@ public final class SpellGrid {
     }
 
     public static String key(Row row, Tab tab) {
-        return tab == Tab.LEARN ? "slot:" + row.inventorySlot() : row.id().toString();
+        // A Learn icon is one scroll: if that slot now holds a different scroll, it is a different icon.
+        return tab == Tab.LEARN ? "slot:" + row.inventorySlot() + ":" + row.id() + ":" + row.level()
+            : row.id().toString();
     }
 
     public int scroll() { return scroll; }
@@ -230,7 +232,8 @@ public final class SpellGrid {
         if (button != 0) return false;
         int i = indexAt(mx, my);
         if (i < 0) return false;
-        drag.press(key(rows.get(i), tab), mx, my);
+        // Teach icons have nowhere to go, so they never become a drag (spec: no drag on Teach).
+        drag.press(key(rows.get(i), tab), mx, my, tab != Tab.TEACH);
         return true;
     }
 

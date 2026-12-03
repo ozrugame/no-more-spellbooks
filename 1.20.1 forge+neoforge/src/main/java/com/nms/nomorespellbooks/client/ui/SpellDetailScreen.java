@@ -154,7 +154,8 @@ public class SpellDetailScreen extends Screen implements NmsRefreshable {
             int textW = this.font.width(levelText);
             boolean canMinus = !locked && level > lo;
             boolean canPlus = !locked && level < hi
-                && (tab != Tab.INSTALLED || CodexController.fitsLevelChange(id, level, level + 1));
+                && (tab != Tab.INSTALLED || CodexController.fitsLevelChange(id, level, level + 1))
+                && (tab != Tab.LEARNED || CodexController.fitsInstall(id, level + 1));
             AbstractButton minus = PopupTheme.button(cx - textW / 2 - 6 - SMALL, y, SMALL, SMALL,
                 Component.literal("-"), () -> changeLevel(row, level - 1));
             minus.active = canMinus;
