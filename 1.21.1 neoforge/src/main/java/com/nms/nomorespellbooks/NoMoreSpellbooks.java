@@ -31,6 +31,9 @@ public class NoMoreSpellbooks {
         modBus.addListener(this::commonSetup);
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.command.NmsCommands::register);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onLogout);
+        // LOWEST, and skipped once cancelled: a mod that saves the player from death runs first.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
         NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
@@ -44,7 +47,9 @@ public class NoMoreSpellbooks {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
-        PayloadRegistrar r = e.registrar("1");
+        // "2" since 1.4.0 added the teaching payloads: a 1.3.0 client is refused at login rather than
+        // failing on an unknown packet mid-game.
+        PayloadRegistrar r = e.registrar("2");
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);
@@ -56,6 +61,9 @@ public class NoMoreSpellbooks {
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.CancelTask.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::cancelTask);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SyncTask.CODEC,     com.nms.nomorespellbooks.client.NmsClientData::onSyncTask);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncSettings);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::teachRequest);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.CODEC,   com.nms.nomorespellbooks.client.NmsClientData::onTeachOffer);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.CODEC,  com.nms.nomorespellbooks.network.NmsServerHandler::teachAnswer);
     }
 
     private void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) {
@@ -79,6 +87,18 @@ public class NoMoreSpellbooks {
             com.nms.nomorespellbooks.network.NmsSettings.sendTo(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
         }
+    }
+
+    /** Drop the player's teach offers and end a teaching session they were half of. */
+    private void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.network.NmsServerHandler.onLogout(sp);
+    }
+
+    /** End a teaching session the dying player was half of, before the task is copied on death. */
+    private void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer sp)
+            com.nms.nomorespellbooks.network.NmsServerHandler.onDeath(sp);
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {

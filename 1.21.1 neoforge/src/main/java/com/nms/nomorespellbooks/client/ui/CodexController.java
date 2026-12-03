@@ -5,6 +5,7 @@ import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.network.NmsPayloads;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -27,7 +28,7 @@ import java.util.Map;
  */
 public final class CodexController {
 
-    public enum Tab { INSTALLED, LEARNED, LEARN }
+    public enum Tab { INSTALLED, LEARNED, LEARN, TEACH }
 
     /**
      * A flattened, filtered spell row ready to draw.
@@ -43,6 +44,9 @@ public final class CodexController {
     private Tab tab = Tab.INSTALLED;
     private final List<Row> rows = new ArrayList<>();
 
+    /** Per-spell level the player has dialled in on the Teach tab; defaults to their own cap. */
+    private final Map<ResourceLocation, Integer> teachLevels = new HashMap<>();
+
     public Tab tab() { return tab; }
     public void tab(Tab t) { this.tab = t; }
     public List<Row> rows() { return rows; }
@@ -56,6 +60,7 @@ public final class CodexController {
             case INSTALLED -> buildInstalled(q, player);
             case LEARNED -> buildLearned(q, player);
             case LEARN -> buildLearn(q, player);
+            case TEACH -> buildTeach(q, player);
         }
     }
 
@@ -139,12 +144,85 @@ public final class CodexController {
         return seconds < 60 ? seconds + "s" : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
+    private void buildTeach(String q, Player player) {
+        for (Map.Entry<ResourceLocation, Integer> le : NmsClientData.LEARNED.entrySet()) {
+            ResourceLocation id = le.getKey();
+            AbstractSpell spell = IronsSpellsBridge.spell(id);
+            if (spell == null) continue;
+            int cap = le.getValue();
+            int min = Math.max(1, IronsSpellsBridge.spellMin(spell));
+            int max = IronsSpellsBridge.spellMax(spell);
+            int hi = Math.min(max, cap);
+            String name = nameOf(spell, id, player);
+            if (!matches(q, name)) continue;
+            int level = teachLevel(id, min, hi);
+            int ticks = NmsClientData.learnTicksFor(id, level);
+            String detail = "Teach Lv " + level + " / " + hi
+                + (ticks > 0 ? "  ·  " + formatTicks(ticks) : "");
+            rows.add(new Row(id, spell, name, detail, level, min, max, cap, -1, false, ticks));
+        }
+        appendSessionRow(player);
+    }
+
+    /**
+     * A running TEACH/STUDY session always gets a row on this tab, even for a learner who does not
+     * know the spell yet and so has no row from the loop above. Without this the learner's session
+     * would render on no surface at all: no HUD exists, and the codex rows are the only place
+     * {@link NmsClientData#task} is drawn. Not filtered by the search query, so a stray search term
+     * can never hide a player's only Cancel button.
+     */
+    private void appendSessionRow(Player player) {
+        SpellTask task = NmsClientData.task;
+        if (task == null || !task.isSession()) return;
+        ResourceLocation id = task.spellId();
+        for (Row r : rows) if (r.id().equals(id)) return; // teacher already has a row from LEARNED
+        AbstractSpell spell = IronsSpellsBridge.spell(id);
+        if (spell == null) return;
+        String name = nameOf(spell, id, player);
+        int min = Math.max(1, IronsSpellsBridge.spellMin(spell));
+        int max = IronsSpellsBridge.spellMax(spell);
+        int cap = NmsClientData.LEARNED.getOrDefault(id, 0);
+        String detail = name + "  ·  " + (task.totalTicks() > 0
+            ? formatTicks(task.totalTicks()) : "instant");
+        rows.add(new Row(id, spell, name, detail, task.level(), min, max, cap, -1, false, task.totalTicks()));
+    }
+
+    /** The level to teach {@code id} at, clamped into {@code [lo, hi]}; defaults to the cap. */
+    public int teachLevel(ResourceLocation id, int lo, int hi) {
+        int v = teachLevels.getOrDefault(id, hi);
+        return Math.max(lo, Math.min(v, hi));
+    }
+
+    public void setTeachLevel(ResourceLocation id, int level) { teachLevels.put(id, level); }
+
+    /** Tabs to draw: the Teach tab is hidden entirely on a world that disabled teaching. */
+    public static Tab[] visibleTabs() {
+        return NmsClientData.teachEnabled
+            ? new Tab[]{Tab.INSTALLED, Tab.LEARNED, Tab.LEARN, Tab.TEACH}
+            : new Tab[]{Tab.INSTALLED, Tab.LEARNED, Tab.LEARN};
+    }
+
+    /** Re-selects {@code keep} after a refresh, falling back to the first tab when it is no longer shown. */
+    public void restoreTab(Tab keep) { this.tab = TeachRules.keepIfShown(keep, visibleTabs()); }
+
+    public static String tabLabel(Tab tab) {
+        return switch (tab) {
+            case INSTALLED -> "Installed";
+            case LEARNED -> "Learned";
+            case LEARN -> "Learn";
+            case TEACH -> "Teach";
+        };
+    }
+
     /** The row's in-progress task, or null when this row is not what the player is researching. */
     public static SpellTask taskFor(Row row, Tab tab) {
         SpellTask t = NmsClientData.task;
         if (t == null || !t.spellId().equals(row.id())) return null;
-        SpellTask.Kind want = tab == Tab.LEARN ? SpellTask.Kind.LEARN : SpellTask.Kind.INSTALL;
-        return t.kind() == want ? t : null;
+        return switch (tab) {
+            case LEARN -> t.kind() == SpellTask.Kind.LEARN ? t : null;
+            case TEACH -> t.isSession() ? t : null;
+            case INSTALLED, LEARNED -> t.kind() == SpellTask.Kind.INSTALL ? t : null;
+        };
     }
 
     /** True when a task is running, so other learn/install buttons should read as unavailable. */

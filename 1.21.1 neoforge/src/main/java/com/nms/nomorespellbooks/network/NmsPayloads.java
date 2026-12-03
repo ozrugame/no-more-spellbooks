@@ -4,6 +4,7 @@ import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class NmsPayloads {
     private NmsPayloads() {}
@@ -107,7 +109,8 @@ public final class NmsPayloads {
      */
     public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
                                boolean installTakesTime, int installTicks, int maxInstalled,
-                               Map<ResourceLocation, SpellTimes.Entry> times) implements CustomPacketPayload {
+                               Map<ResourceLocation, SpellTimes.Entry> times,
+                               boolean teachEnabled, int teachRange) implements CustomPacketPayload {
         public static final Type<SyncSettings> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_settings"));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, Map<ResourceLocation, SpellTimes.Entry>> TIMES =
@@ -122,12 +125,46 @@ public final class NmsPayloads {
                 buf.writeVarInt(v.installTicks());
                 buf.writeVarInt(v.maxInstalled());
                 TIMES.encode(buf, v.times());
+                buf.writeBoolean(v.teachEnabled());
+                buf.writeVarInt(v.teachRange());
             },
             buf -> new SyncSettings(
                 buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
                 buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
-                TIMES.decode(buf)));
+                TIMES.decode(buf),
+                buf.readBoolean(), buf.readVarInt()));
 
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Teacher → server: offer to teach {@code spellId} at {@code level} to the player {@code target}. */
+    public record TeachRequest(UUID target, ResourceLocation spellId, int level) implements CustomPacketPayload {
+        public static final Type<TeachRequest> TYPE = new Type<>(NoMoreSpellbooks.loc("teach_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TeachRequest> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, TeachRequest::target,
+            ResourceLocation.STREAM_CODEC, TeachRequest::spellId,
+            ByteBufCodecs.VAR_INT, TeachRequest::level, TeachRequest::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Server → learner: an offer waiting for an answer. {@code ticks} is the research it will cost. */
+    public record TeachOffer(UUID teacher, String teacherName, ResourceLocation spellId,
+                             int level, int ticks) implements CustomPacketPayload {
+        public static final Type<TeachOffer> TYPE = new Type<>(NoMoreSpellbooks.loc("teach_offer"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TeachOffer> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, TeachOffer::teacher,
+            ByteBufCodecs.STRING_UTF8, TeachOffer::teacherName,
+            ResourceLocation.STREAM_CODEC, TeachOffer::spellId,
+            ByteBufCodecs.VAR_INT, TeachOffer::level,
+            ByteBufCodecs.VAR_INT, TeachOffer::ticks, TeachOffer::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Learner → server: the answer to the pending offer. */
+    public record TeachAnswer(boolean accept) implements CustomPacketPayload {
+        public static final Type<TeachAnswer> TYPE = new Type<>(NoMoreSpellbooks.loc("teach_answer"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, TeachAnswer> CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, TeachAnswer::accept, TeachAnswer::new);
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 }

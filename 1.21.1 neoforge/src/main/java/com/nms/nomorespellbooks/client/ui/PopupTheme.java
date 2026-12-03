@@ -1,0 +1,49 @@
+package com.nms.nomorespellbooks.client.ui;
+
+import com.nms.nomorespellbooks.Config;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Panel, text and buttons for the small teaching popups, matched to whichever codex style the
+ * player uses ({@code uiStyle}): the navy/cyan panel, or ink on parchment inside a leather frame.
+ */
+final class PopupTheme {
+    private PopupTheme() {}
+
+    /** Leather frame around the parchment, in pixels — thinner than the codex book's cover. */
+    private static final int FRAME = 3;
+
+    static boolean book() { return Config.uiStyle() == 1; }
+
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        if (!book()) { Palette.panel(g, x, y, w, h); return; }
+        g.fill(x, y, x + w, y + h, BookPalette.COVER);
+        Palette.outline(g, x, y, w, h, BookPalette.COVER_EDGE);
+        g.fill(x + FRAME, y + FRAME, x + w - FRAME, y + h - FRAME, BookPalette.PAGE);
+        Palette.outline(g, x + FRAME, y + FRAME, w - 2 * FRAME, h - 2 * FRAME, BookPalette.PAGE_EDGE);
+    }
+
+    static int header() { return book() ? BookPalette.INK : Palette.TEXT_HEADER; }
+
+    static int second() { return book() ? BookPalette.INK_SECOND : Palette.TEXT_SECOND; }
+
+    /** Centred text; ink on parchment is drawn flat, since a drop shadow smudges it. */
+    static void centered(GuiGraphics g, Font font, Component text, int cx, int y, int colour) {
+        if (book()) g.drawString(font, text, cx - font.width(text) / 2, y, colour, false);
+        else g.drawCenteredString(font, text, cx, y, colour);
+    }
+
+    static void centered(GuiGraphics g, Font font, FormattedCharSequence text, int cx, int y, int colour) {
+        if (book()) g.drawString(font, text, cx - font.width(text) / 2, y, colour, false);
+        else g.drawCenteredString(font, text, cx, y, colour);
+    }
+
+    static AbstractButton button(int x, int y, int w, int h, Component label, Runnable onPress) {
+        return book() ? new BookButton(x, y, w, h, label, onPress)
+                      : new PanelButton(x, y, w, h, label, onPress);
+    }
+}
