@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.4.0
+
+Spells can now be passed from one player to another. Anyone who knows a spell can teach it, and it
+costs the teacher nothing but time.
+
+### Added
+
+**Teach a spell to another player.** A new "Teach" tab in the Spell Codex lists every spell you have
+learned. Pick one, set the level with `-` and `+` — anything up to the level you know it at — press
+"Teach", and choose a player standing nearby. They get a prompt of their own and decide whether to
+accept. The teacher keeps the spell at their own level and pays nothing: no scroll, no ink.
+
+**Teaching takes the same time as learning.** With `nmsSpellLearnTakesTime` on, an accepted offer
+starts paired research on both sides: the learner studies, the teacher teaches, and both see the
+countdown and a Cancel button on that row of the codex. The two must stay within
+`nmsSpellTeachRange` blocks of each other until it finishes. Walking too far apart, cancelling, or
+logging out ends it for both, and nothing is granted. With timing off, accepting grants the spell
+instantly.
+
+**Choosing who to teach.** The player list only offers players who are already in range, five at a
+time, with page arrows when more are nearby. The prompt tells the learner who is offering what, at
+which level, how long it will take and how long they have to answer — 30 seconds, after which it
+closes itself and nothing happens. Declining puts that teacher on a 10 second cooldown, so an
+unwanted offer cannot be repeated endlessly. Both screens follow your `uiStyle` setting, so they
+match the panel codex or the written-book codex.
+
+**What a teaching offer has to pass.** Teaching must be enabled in the world; the two must be in
+range and neither already busy with other research; the learner must not know the spell that well
+already; and any unlock the spell requires still applies to the learner — knowing an Eldritch spell
+does not let you hand it to someone who has not researched it. A refused offer says which rule
+stopped it.
+
+**Two new game rules.**
+
+| Game rule | Default | What it does |
+|---|---|---|
+| `nmsSpellTeachEnabled` | `true` | Players can teach spells; off hides the Teach tab entirely |
+| `nmsSpellTeachRange` | `8` | Blocks a teacher and learner may be apart (0 = unlimited) |
+
+### Changed
+
+**Unlearning refunds only what you paid for.** Ink comes back for the levels you learned from a
+scroll; levels you were taught refund nothing, so teaching cannot be turned into ink. Spells learned
+before 1.4.0 keep their full refund.
+
 ## 1.3.0
 
 Learning and installing spells can now cost time, configured per world instead of per install — and

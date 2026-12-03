@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "nomorespellbooks"
-version = "1.3.0"
+version = "${mod_version}"
 displayName = "No More Spellbooks : Iron's Spells 'n Spellbooks"
 description = "Learn spells from scrolls and cast them without a spellbook."
 
