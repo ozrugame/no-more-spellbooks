@@ -150,13 +150,6 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         g.fill(left + 1, top + 1, left + WIN_W - 1, top + 16, Palette.INNER_FILL);
         g.drawCenteredString(this.font, this.title, left + WIN_W / 2, top + 5, Palette.TEXT_HEADER);
 
-        // Loadout usage against the nmsMaxInstalledSpells game rule (hidden when unlimited).
-        int cap = NmsClientData.maxInstalled;
-        if (cap > 0) {
-            String usage = NmsClientData.INSTALLED.size() + "/" + cap;
-            g.drawString(this.font, usage, left + WIN_W - 6 - this.font.width(usage), top + 5,
-                NmsClientData.INSTALLED.size() >= cap ? Palette.DISABLED : Palette.TEXT_SECOND, false);
-        }
 
         Palette.innerPanel(g, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2);
         Palette.innerPanel(g, listX, listY, listW, listH);

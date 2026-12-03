@@ -47,12 +47,4 @@ public final class InstallRules {
     public static boolean isLearnable(boolean locked, int currentLearned, int scrollLevel) {
         return !locked && isScrollLearnable(currentLearned, scrollLevel);
     }
-
-    /**
-     * Whether installing this spell keeps the loadout within its cap. A spell already installed always
-     * fits (changing its level must never be blocked), and {@code max <= 0} means unlimited.
-     */
-    public static boolean fitsInstallCap(int max, int installedCount, boolean alreadyInstalled) {
-        return alreadyInstalled || max <= 0 || installedCount < max;
-    }
 }

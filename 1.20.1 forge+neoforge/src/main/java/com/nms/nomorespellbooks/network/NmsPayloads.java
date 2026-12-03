@@ -1,6 +1,7 @@
 package com.nms.nomorespellbooks.network;
 
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellCosts;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import net.minecraft.resources.ResourceLocation;
@@ -38,9 +39,17 @@ public final class NmsPayloads {
      * hence the explicit sync on login, on {@code /reload}, and on any {@code /gamerule} change.
      */
     public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
-                               boolean installTakesTime, int installTicks, int maxInstalled,
-                               boolean teachEnabled, int teachRange,
-                               Map<ResourceLocation, SpellTimes.Entry> times) {}
+                               boolean installTakesTime, int installTicks,
+                               boolean teachEnabled, int teachRange, boolean teachLocksCodex,
+                               boolean slotsEnabled,
+                               Map<ResourceLocation, SpellTimes.Entry> times,
+                               Map<ResourceLocation, SpellCosts.Entry> costs) {}
+
+    /** Client → server: remember {@code level} as the chosen level for a learned spell. */
+    public record SetChosenLevel(ResourceLocation spellId, int level) {}
+
+    /** Server → client: the player's chosen level per spell. */
+    public record SyncChosenLevels(Map<ResourceLocation, Integer> levels) {}
 
     /** Teacher → server: offer to teach {@code spellId} at {@code level} to the player {@code target}. */
     public record TeachRequest(UUID target, ResourceLocation spellId, int level) {}

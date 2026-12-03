@@ -176,15 +176,6 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         g.drawString(this.font, pageStr, left + BOOK_W / 2 - this.font.width(pageStr) / 2,
             top + BOOK_H - 13, BookPalette.INK_SECOND, false);
 
-        // Loadout usage against the nmsMaxInstalledSpells game rule (hidden when unlimited).
-        int cap = NmsClientData.maxInstalled;
-        if (cap > 0) {
-            String usage = NmsClientData.INSTALLED.size() + "/" + cap;
-            g.drawString(this.font, usage, contentX + contentW - this.font.width(usage),
-                top + BOOK_H - 13,
-                NmsClientData.INSTALLED.size() >= cap ? BookPalette.INK_DISABLED : BookPalette.INK_SECOND,
-                false);
-        }
 
         for (var w : this.renderables) w.render(g, mx, my, pt);
 
