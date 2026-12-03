@@ -5,6 +5,7 @@ import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.network.NmsNetwork;
 import com.nms.nomorespellbooks.network.NmsPayloads;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -194,6 +195,9 @@ public final class CodexController {
             ? new Tab[]{Tab.INSTALLED, Tab.LEARNED, Tab.LEARN, Tab.TEACH}
             : new Tab[]{Tab.INSTALLED, Tab.LEARNED, Tab.LEARN};
     }
+
+    /** Re-selects {@code keep} after a refresh, falling back to the first tab when it is no longer shown. */
+    public void restoreTab(Tab keep) { this.tab = TeachRules.keepIfShown(keep, visibleTabs()); }
 
     public static String tabLabel(Tab tab) {
         return switch (tab) {

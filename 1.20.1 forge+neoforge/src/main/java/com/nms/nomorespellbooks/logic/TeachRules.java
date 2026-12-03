@@ -47,4 +47,10 @@ public final class TeachRules {
     public static boolean isDeclineCoolingDown(long now, long declinedAtTime, int cooldownTicks) {
         return now - declinedAtTime < cooldownTicks;
     }
+
+    /** {@code keep} if it is still among {@code shown}, else the first shown one (a codex tab hidden mid-refresh). */
+    public static <T> T keepIfShown(T keep, T[] shown) {
+        for (T t : shown) if (t == keep) return keep;
+        return shown[0];
+    }
 }

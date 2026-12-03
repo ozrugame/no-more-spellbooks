@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+
+### Fixed
+
+**Turning teaching off while the codex is open.** If `nmsSpellTeachEnabled` was switched off while a
+player had the codex open on the Teach tab, the tab button vanished but its list stayed on screen
+until they switched tabs. The codex now moves to the first tab straight away.
+
 ## 1.4.0
 
 Spells can now be passed from one player to another. Anyone who knows a spell can teach it, and it
