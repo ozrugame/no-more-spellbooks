@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.4.1'
+version = '1.5.0'
 group = 'com.nms.nomorespellbooks'
 base { archivesName = 'nomorespellbooks' }
 
@@ -94,7 +94,7 @@ tasks.named('test') {
     useJUnitPlatform()
 }
 
-// CurseForge/Modrinth-style release file name: nomorespellbooks-1.4.1-forge+neoforge1.20.1.jar
+// CurseForge/Modrinth-style release file name: nomorespellbooks-1.5.0-forge+neoforge1.20.1.jar
 tasks.named('jar', Jar).configure {
     archiveVersion = "${project.version}-forge+neoforge1.20.1"
     manifest {
