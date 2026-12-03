@@ -30,11 +30,11 @@ inventory works. Every tab moves to the same icon layout so the codex feels like
 
 ## Non-goals
 
-- No network, server or save changes. Every action already has a payload
-  (`InstallSpell`, `Uninstall`, `SetLevel`, `LearnSpell`, `UnlearnSpell`, `ReorderInstalled`,
-  `CancelTask`, `TeachRequest`), so the payload registrar version stays as it is.
-- No change to the rules: loadout cap, one task at a time, timed research, locked spells, teaching
-  rules and messages all behave exactly as today. The server stays the authority.
+- No change to the existing rules beyond the two below (teaching lock, remembered level): loadout
+  cap, one task at a time, timed research, locked spells, teaching rules and messages behave as
+  today. The server stays the authority.
+- Spell slot cost is a separate design (`2026-12-03-spell-slot-cost-design.md`) shipping in the
+  same 1.5.0 release; this document only leaves room for it (the count line below).
 - No spring-loaded tabs (hovering a tab mid-drag does not switch to it). A dropped spell is appended;
   the player reorders afterwards.
 - No dragging between Installed and a chosen position on another tab.
@@ -64,7 +64,9 @@ Search...
   `Page x/y` footer stay.
 - The search box stays and filters the icons on every tab. Reordering is disabled while a search
   is active (as today), because the player would not see the full order.
-- The Installed tab label keeps its `n/cap` count when a loadout cap is set.
+- **Loadout count.** On the Installed tab only, and only when `nmsMaxInstalledSpells` limits the
+  loadout, a line above the icons reads `Installed 3 / 10`. It moves off the panel title bar and
+  the book footer. (Once slot cost lands, this line shows slots used / slot budget.)
 
 ### Icon decorations (builder's call on exact pixels)
 
@@ -99,7 +101,7 @@ stats update as `-`/`+` change the level. The popup width follows its content (`
 | Tab | Level control | Buttons |
 |---|---|---|
 | Installed | `-`/`+` sends `SetLevel` immediately (range: spell min .. effective cap) | Remove, Back |
-| Learned | `-`/`+` sets the **install level**, remembered per spell in the controller (default: effective cap) | Install (at that level), Unlearn, Back |
+| Learned | `-`/`+` sets the spell's **chosen level** (saved on the server, see below; default: effective cap) | Install (at that level), Unlearn, Back |
 | Learn | none; shows the scroll level and learn time; locked spells show the lock message | Learn (disabled when locked or busy), Back |
 | Teach | `-`/`+` sets the teach level (existing `teachLevel`) | Teach → opens `TeachTargetScreen` (parent = the codex), Back |
 
@@ -117,12 +119,41 @@ longer on that tab (uninstalled, unlearned, scroll gone), it closes back to the 
   a one-line reason in the codex footer for a few seconds instead of sending it: loadout full
   (Installed cap), another task already running, spell locked. The server still validates
   everything and keeps its own messages.
-- Installing by drag uses the install level the player last set in that spell's Learned detail
-  popup, or the effective cap if they never set one. Learning by drag uses the scroll's level and slot.
+- Installing by drag uses the spell's chosen level (below), or the effective cap if none is saved. Learning by drag uses the scroll's level and slot.
 - Uninstall by dropping outside the panel: "outside" means the release point is outside the codex
   panel rectangle (not the list area).
 - While dragging near the top or bottom edge of the list, the panel view auto-scrolls (as today);
   in book style, holding over the page-arrow area turns the page.
+
+## Server and save changes
+
+### Teaching locks the codex
+
+New game rule **`nmsSpellTeachLocksCodex`** (default `true`). While a player is in a teaching
+session (teacher or learner, `TEACH`/`STUDY` task), every codex action is refused except viewing
+and **Cancel**: learn, install, uninstall, reorder, level changes, unlearn, and starting another
+teaching offer. The server enforces it in each handler and answers with one message
+(`"You are teaching/studying — finish or cancel first."`, wording builder's call); the client greys
+the actions and refuses drops with the footer line. With the rule `false`, behaviour is today's:
+only starting a second task is refused. Other timed tasks (learn, install) keep today's rule
+(only starting another task is refused). Synced to clients in `SyncSettings` like the other rules.
+
+### Chosen level, saved per spell
+
+A new player attachment **`chosen_levels`** (map spell id → level), saved, copied on death, and
+synced to the owning client. One value per spell, used everywhere a level is picked:
+
+- set by `-`/`+` in the Learned detail popup (new payload `SetChosenLevel(spellId, level)`);
+- set by `-`/`+` on an installed spell (the existing `SetLevel` also writes it);
+- read by Install (button and drag): the server installs at the chosen level clamped to the
+  spell's range and the player's cap, or the effective cap when none is saved;
+- kept when the spell is uninstalled, so reinstalling restores it; removed when the spell is
+  unlearned.
+
+Spells learned before 1.5.0 have no entry and behave as today (install at the effective cap).
+
+The payload registrar version goes up (1.21.1 `"2"` → `"3"`, and the 1.20.1 protocol version
+likewise), so a 1.4.x client and a 1.5.0 server refuse each other at login.
 
 ## Code shape
 
@@ -152,7 +183,8 @@ longer on that tab (uninstalled, unlearned, scroll gone), it closes back to the 
 
 ## Testing
 
-Automated: `IconGridTest`, `DropRulesTest`, plus the existing suites, and `./gradlew build` in both
+Automated: `IconGridTest`, `DropRulesTest`, a pure test for the chosen-level rules (clamp,
+default, kept on uninstall, dropped on unlearn), plus the existing suites, and `./gradlew build` in both
 projects.
 
 In game, both versions, both UI styles:
@@ -163,19 +195,17 @@ In game, both versions, both UI styles:
 - learn by drag to the Learned tab, locked scroll refusing;
 - detail popups: level changes on Installed, install level on Learned, teach flow, Cancel on a
   running task, popup closing when its spell disappears;
-- a small hand-wobble click opens the popup and never drags.
+- a small hand-wobble click opens the popup and never drags;
+- teaching lock on and off, from both teacher and learner; chosen level survives relog and
+  uninstall/reinstall; a 1.4.x client is refused at login.
 
 ## Calls settled in review (author's calls, not discussed with the user)
 
-- **Busy rule.** Any drop or detail-popup action that would start learning or installing is
-  refused client-side while any task is running, even when timing is off — this matches today's
-  greyed-out buttons.
-- **Loadout count.** `n/cap` moves onto the Installed tab label (today it sits in the panel title
-  bar and the book footer).
+- **Busy rule.** Outside teaching, any drop or popup action that would start learning or
+  installing is refused while any task is running, even when timing is off — matching today's
+  greyed-out buttons. Teaching sessions follow `nmsSpellTeachLocksCodex` (above).
 - **Panel footer.** The panel list area is 134 px; 5 rows × 24 = 120 px, leaving a 14 px line at
   the bottom for refusal messages. The book keeps its existing footer.
-- **Install level memory.** Kept in the controller like `teachLevels`, so it resets when the codex
-  closes; resetting only costs a free `SetLevel` afterwards.
 - **Refresh during a drag.** The drag tracks the spell **id**, not the row index, so a sync that
   rebuilds the rows mid-drag cannot make a reorder or uninstall hit a different spell. If the
   dragged spell vanishes from the rows, the drag is cancelled.
