@@ -29,7 +29,7 @@
   "message.nomorespellbooks.install_started": "Installing %s — %s remaining.",
   "message.nomorespellbooks.install_finished": "Installed %s.",
   "message.nomorespellbooks.task_busy": "You are already busy with %s.",
-  "message.nomorespellbooks.teach_locked": "Finish or cancel the teaching session first.",
+  "message.nomorespellbooks.teach_session_locked": "Finish or cancel the teaching session first.",
   "message.nomorespellbooks.slots_full": "Not enough spell slots: needs %s, %s free.",
   "message.nomorespellbooks.install_cancelled_slots": "Installing %s was cancelled: not enough spell slots.",
   "attribute.nomorespellbooks.spell_slots": "Spell Slots",

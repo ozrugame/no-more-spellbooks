@@ -743,7 +743,7 @@ public final class NmsServerHandler {
 
     private static boolean refuseIfLocked(ServerPlayer player) {
         if (!codexLocked(player)) return false;
-        refuse(player, Component.translatable("message.nomorespellbooks.teach_locked"));
+        refuse(player, Component.translatable("message.nomorespellbooks.teach_session_locked"));
         return true;
     }
 

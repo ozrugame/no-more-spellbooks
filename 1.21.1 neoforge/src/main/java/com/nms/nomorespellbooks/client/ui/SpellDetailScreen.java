@@ -103,7 +103,7 @@ public class SpellDetailScreen extends Screen implements NmsRefreshable {
         if (task != null)
             info.add(Component.literal(CodexController.formatTicks(task.ticksLeft()) + " left").withStyle(ChatFormatting.AQUA));
         if (locked)
-            info.add(Component.translatable("message.nomorespellbooks.teach_locked").withStyle(ChatFormatting.RED));
+            info.add(Component.translatable("message.nomorespellbooks.teach_session_locked").withStyle(ChatFormatting.RED));
 
         // Buttons for this tab: [label, enabled, action]
         List<AbstractButton> actions = new ArrayList<>();

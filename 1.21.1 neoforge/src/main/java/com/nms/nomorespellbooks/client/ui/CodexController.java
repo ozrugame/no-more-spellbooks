@@ -225,7 +225,8 @@ public final class CodexController {
         SpellTask t = NmsClientData.task;
         if (t == null || !t.spellId().equals(row.id())) return null;
         return switch (tab) {
-            case LEARN -> t.kind() == SpellTask.Kind.LEARN ? t : null;
+            // Two scrolls of one spell are two icons; only the scroll being studied is in progress.
+            case LEARN -> t.kind() == SpellTask.Kind.LEARN && t.slot() == row.inventorySlot() ? t : null;
             case TEACH -> t.isSession() ? t : null;
             case INSTALLED, LEARNED -> t.kind() == SpellTask.Kind.INSTALL ? t : null;
         };
@@ -314,7 +315,7 @@ public final class CodexController {
     public Component drop(Row row, int index, DropRules.Target target, boolean searching, int gap) {
         DropRules.Action action = DropRules.of(sourceOf(tab), target, searching);
         if (action == DropRules.Action.NONE) return null;
-        if (locked()) return Component.translatable("message.nomorespellbooks.teach_locked");
+        if (locked()) return Component.translatable("message.nomorespellbooks.teach_session_locked");
         switch (action) {
             case REORDER -> applyReorder(index, gap);
             case UNINSTALL -> uninstall(row.id());
