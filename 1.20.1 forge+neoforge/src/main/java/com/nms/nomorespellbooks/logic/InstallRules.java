@@ -17,6 +17,14 @@ public final class InstallRules {
         return Math.max(lo, Math.min(requested, hi));
     }
 
+    /**
+     * Level to install a spell at: the player's saved chosen level clamped into range, or the
+     * effective cap when they never chose one ({@code chosen == null}).
+     */
+    public static int installLevel(Integer chosen, int spellMin, int spellMax, int learnedCap) {
+        return clampLevel(chosen == null ? Integer.MAX_VALUE : chosen, spellMin, spellMax, learnedCap);
+    }
+
     /** A spell can be installed only if it has been learned at level >= 1. */
     public static boolean canInstall(int learnedCap) {
         return learnedCap >= 1;
