@@ -3,6 +3,7 @@ package com.nms.nomorespellbooks.network;
 import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellCosts;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
@@ -30,7 +31,10 @@ public final class NmsNetwork {
     // its map, and SyncTask gained a trailing partner flag. Both changes are wire-incompatible with
     // VERSION "1" — an old decoder would misread the new bytes as the next field instead of failing
     // the handshake, so the version has to change whenever a payload's shape changes like this.
-    private static final String VERSION = "2";
+    // "3" since 1.5.0: SyncSettings dropped maxInstalled and gained teachLocksCodex, slotsEnabled and
+    // the slot cost table, and chosen levels got their own messages.
+    // "4": SyncSettings gained unlearnEnabled (allowUnlearn config).
+    private static final String VERSION = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         NoMoreSpellbooks.loc("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -146,14 +150,24 @@ public final class NmsNetwork {
                 buf.writeVarInt(m.learnTicksPerLevel());
                 buf.writeBoolean(m.installTakesTime());
                 buf.writeVarInt(m.installTicks());
-                buf.writeVarInt(m.maxInstalled());
                 buf.writeBoolean(m.teachEnabled());
                 buf.writeVarInt(m.teachRange());
+                buf.writeBoolean(m.teachLocksCodex());
+                buf.writeBoolean(m.slotsEnabled());
+                buf.writeBoolean(m.unlearnEnabled());
                 buf.writeVarInt(m.times().size());
                 m.times().forEach((id, e) -> {
                     buf.writeResourceLocation(id);
                     buf.writeVarInt(e.baseTicks() + 1);      // INHERIT is -1; shift for the VarInt
                     buf.writeVarInt(e.ticksPerLevel() + 1);
+                });
+                buf.writeVarInt(m.costs().size());
+                m.costs().forEach((id, e) -> {
+                    buf.writeResourceLocation(id);
+                    buf.writeBoolean(e.cost().isPresent());
+                    e.cost().ifPresent(buf::writeVarInt);
+                    buf.writeVarInt(e.costs().size());
+                    e.costs().forEach((lvl, c) -> { buf.writeVarInt(lvl); buf.writeVarInt(c); });
                 });
             })
             .decoder(buf -> {
@@ -162,17 +176,30 @@ public final class NmsNetwork {
                 int perLevel = buf.readVarInt();
                 boolean installTime = buf.readBoolean();
                 int installTicks = buf.readVarInt();
-                int maxInstalled = buf.readVarInt();
                 boolean teachEnabled = buf.readBoolean();
                 int teachRange = buf.readVarInt();
+                boolean teachLocksCodex = buf.readBoolean();
+                boolean slotsEnabled = buf.readBoolean();
+                boolean unlearnEnabled = buf.readBoolean();
                 int n = buf.readVarInt();
                 Map<ResourceLocation, SpellTimes.Entry> times = new HashMap<>();
                 for (int i = 0; i < n; i++) {
                     ResourceLocation id = buf.readResourceLocation();
                     times.put(id, new SpellTimes.Entry(buf.readVarInt() - 1, buf.readVarInt() - 1));
                 }
+                int nc = buf.readVarInt();
+                Map<ResourceLocation, SpellCosts.Entry> costs = new HashMap<>();
+                for (int i = 0; i < nc; i++) {
+                    ResourceLocation id = buf.readResourceLocation();
+                    java.util.Optional<Integer> flat = buf.readBoolean()
+                        ? java.util.Optional.of(buf.readVarInt()) : java.util.Optional.empty();
+                    java.util.TreeMap<Integer, Integer> ranges = new java.util.TreeMap<>();
+                    int nr = buf.readVarInt();
+                    for (int r = 0; r < nr; r++) ranges.put(buf.readVarInt(), buf.readVarInt());
+                    costs.put(id, new SpellCosts.Entry(flat, ranges));
+                }
                 return new NmsPayloads.SyncSettings(learnTime, base, perLevel, installTime,
-                    installTicks, maxInstalled, teachEnabled, teachRange, times);
+                    installTicks, teachEnabled, teachRange, teachLocksCodex, slotsEnabled, unlearnEnabled, times, costs);
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncSettings(m); ctx.get().setPacketHandled(true); })
             .add();
@@ -207,6 +234,26 @@ public final class NmsNetwork {
             .decoder(buf -> new NmsPayloads.TeachAnswer(buf.readBoolean()))
             .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.teachAnswer(m, sp)))
             .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.SetChosenLevel.class, 14, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> { buf.writeResourceLocation(m.spellId()); buf.writeVarInt(m.level()); })
+            .decoder(buf -> new NmsPayloads.SetChosenLevel(buf.readResourceLocation(), buf.readVarInt()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.setChosenLevel(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.SyncChosenLevels.class, 15, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((m, buf) -> {
+                buf.writeVarInt(m.levels().size());
+                m.levels().forEach((k, v) -> { buf.writeResourceLocation(k); buf.writeVarInt(v); });
+            })
+            .decoder(buf -> {
+                int n = buf.readVarInt();
+                Map<ResourceLocation, Integer> mp = new HashMap<>();
+                for (int i = 0; i < n; i++) { ResourceLocation k = buf.readResourceLocation(); mp.put(k, buf.readVarInt()); }
+                return new NmsPayloads.SyncChosenLevels(mp);
+            })
+            .consumerMainThread((m, ctx) -> { NmsClientData.onSyncChosen(m); ctx.get().setPacketHandled(true); })
+            .add();
     }
 
     /** Push the world's timing rules + learn-time table to one player. */
@@ -218,10 +265,19 @@ public final class NmsNetwork {
             NmsGameRules.learnTimePerLevel(level),
             NmsGameRules.installTakesTime(level),
             NmsGameRules.installTimeTicks(level),
-            NmsGameRules.maxInstalled(level),
             NmsGameRules.teachEnabled(level),
             NmsGameRules.teachRange(level),
-            SpellTimesReload.active().view()));
+            NmsGameRules.teachLocksCodex(level),
+            com.nms.nomorespellbooks.Config.enableSpellSlots(),
+            com.nms.nomorespellbooks.Config.allowUnlearn(),
+            SpellTimesReload.active().view(),
+            com.nms.nomorespellbooks.data.SpellCostsReload.active().view()));
+    }
+
+    /** Push the settings snapshot to every connected player (game-rule or config change). */
+    public static void sendSettingsToAll(@javax.annotation.Nullable net.minecraft.server.MinecraftServer server) {
+        if (server == null) return;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) sendSettings(sp);
     }
 
     private static void handleServer(Supplier<NetworkEvent.Context> ctx, Consumer<ServerPlayer> action) {

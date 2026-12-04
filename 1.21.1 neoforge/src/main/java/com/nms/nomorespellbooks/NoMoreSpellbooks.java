@@ -25,6 +25,9 @@ public class NoMoreSpellbooks {
     public NoMoreSpellbooks(IEventBus modBus, ModContainer container) {
         LOG.info("No More Spellbooks initializing");
         com.nms.nomorespellbooks.data.NmsAttachments.TYPES.register(modBus);
+        com.nms.nomorespellbooks.world.NmsAttributes.ATTRIBUTES.register(modBus);
+        modBus.addListener(com.nms.nomorespellbooks.world.NmsAttributes::onAttributeModify);
+        modBus.addListener(this::onConfigReload);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
         modBus.addListener(this::registerPayloads);
@@ -35,6 +38,7 @@ public class NoMoreSpellbooks {
         // LOWEST, and skipped once cancelled: a mod that saves the player from death runs first.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::onDeath);
         NeoForge.EVENT_BUS.addListener(this::onRespawn);
+        NeoForge.EVENT_BUS.addListener(this::onClone);
         NeoForge.EVENT_BUS.addListener(this::onChangedDimension);
         // Inject the installed loadout into Iron's spell selection (client wheel + server cast) so
         // spells cast without any spellbook item or Curios slot — same approach as the 1.20.1 build.
@@ -47,9 +51,10 @@ public class NoMoreSpellbooks {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
-        // "2" since 1.4.0 added the teaching payloads: a 1.3.0 client is refused at login rather than
-        // failing on an unknown packet mid-game.
-        PayloadRegistrar r = e.registrar("2");
+        // "3" since 1.5.0 changed the settings snapshot and added chosen levels; "2" was 1.4.0's
+        // teaching payloads; "4" when SyncSettings gained unlearnEnabled. An older client is refused at
+        // login rather than failing mid-game.
+        PayloadRegistrar r = e.registrar("4");
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);
@@ -63,6 +68,8 @@ public class NoMoreSpellbooks {
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncSettings.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncSettings);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.TeachRequest.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::teachRequest);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.CODEC,   com.nms.nomorespellbooks.client.NmsClientData::onTeachOffer);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetChosenLevel.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SetChosenLevel.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::setChosenLevel);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncChosenLevels.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncChosenLevels.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncChosen);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.CODEC,  com.nms.nomorespellbooks.network.NmsServerHandler::teachAnswer);
     }
 
@@ -75,6 +82,7 @@ public class NoMoreSpellbooks {
 
     private void onAddReloadListener(net.neoforged.neoforge.event.AddReloadListenerEvent e) {
         e.addListener(new com.nms.nomorespellbooks.data.SpellTimesReload());
+        e.addListener(new com.nms.nomorespellbooks.data.SpellCostsReload());
     }
 
     /** Fires on login and on {@code /reload}: push the world's timing rules + learn-time table. */
@@ -82,8 +90,24 @@ public class NoMoreSpellbooks {
         e.getRelevantPlayers().forEach(com.nms.nomorespellbooks.network.NmsSettings::sendTo);
     }
 
+    /** A config edit while the server runs (enableSpellSlots) reaches every open codex at once. */
+    private void onConfigReload(net.neoforged.fml.event.config.ModConfigEvent.Reloading e) {
+        if (e.getConfig().getSpec() == Config.SPEC) {
+            // Config reloads arrive on the file-watcher thread; touch players on the server thread.
+            var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) server.execute(() -> com.nms.nomorespellbooks.network.NmsSettings.sendToAll(server));
+        }
+    }
+
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp) {
+            // First join on 1.5.0+: give the player the server's default slot budget, once, so later
+            // /attribute edits and config changes never overwrite it.
+            if (!com.nms.nomorespellbooks.data.NmsAttachments.slotsInitialized(sp)) {
+                var slots = sp.getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+                if (slots != null) slots.setBaseValue(Config.defaultSpellSlots());
+                com.nms.nomorespellbooks.data.NmsAttachments.markSlotsInitialized(sp);
+            }
             com.nms.nomorespellbooks.network.NmsSettings.sendTo(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
         }
@@ -99,6 +123,16 @@ public class NoMoreSpellbooks {
     private void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp)
             com.nms.nomorespellbooks.network.NmsServerHandler.onDeath(sp);
+    }
+
+    /**
+     * Keep the spell_slots base whenever the player entity is recreated — death, and on 1.20.1 also
+     * leaving the End, where vanilla does not carry attributes over.
+     */
+    private void onClone(PlayerEvent.Clone e) {
+        var from = e.getOriginal().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+        var to = e.getEntity().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS);
+        if (from != null && to != null) to.setBaseValue(from.getBaseValue());
     }
 
     private void onRespawn(PlayerEvent.PlayerRespawnEvent e) {

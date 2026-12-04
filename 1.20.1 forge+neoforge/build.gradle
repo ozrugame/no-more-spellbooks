@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.4.1'
+version = '1.5.0'
 group = 'com.nms.nomorespellbooks'
 base { archivesName = 'nomorespellbooks' }
 
@@ -45,6 +45,7 @@ repositories {
     // names in the shipped jars intact and blows up at runtime under dev's official mappings.
     // Going through flatDir makes them real module dependencies that fg.deobf can remap.
     flatDir { dir 'libs' }
+    flatDir { dir 'libs/classes-compat' }
 }
 
 dependencies {
@@ -71,6 +72,17 @@ dependencies {
     runtimeOnly fg.deobf('libs:geckolib-forge:1.20.1-4.8.6')
     runtimeOnly fg.deobf('libs:irons_lib:1.20.1-2.4.0')
     runtimeOnly fg.deobf('libs:player-animation-lib-forge:1.0.2-rc1+1.20')
+    // Compat check with TCOE Core (modid "classes"), which mixes into BookCodexScreen:
+    //   ./gradlew runClient -PwithClasses
+    // Loads every libs/classes-compat/<name>-<version>.jar as a dev mod. The full Classes jar needs
+    // its pack's undeclared mods (Passive Skill Tree, ChiLib, Woodwalkers...), so the practical setup
+    // is a lowcodefml probe jar holding only its unmodified codex mixin + mixins.classes.json + refmap.
+    if (project.hasProperty('withClasses')) {
+        fileTree('libs/classes-compat').include('*.jar').each { f ->
+            def m = f.name =~ /^(.+)-([^-]+)\.jar$/
+            if (m.matches()) runtimeOnly fg.deobf("compat:${m.group(1)}:${m.group(2)}")
+        }
+    }
 
     // Unit tests for the pure-logic classes (no Minecraft on the test classpath).
     testImplementation platform('org.junit:junit-bom:5.10.2')
@@ -94,7 +106,7 @@ tasks.named('test') {
     useJUnitPlatform()
 }
 
-// CurseForge/Modrinth-style release file name: nomorespellbooks-1.4.1-forge+neoforge1.20.1.jar
+// CurseForge/Modrinth-style release file name: nomorespellbooks-1.5.0-forge+neoforge1.20.1.jar
 tasks.named('jar', Jar).configure {
     archiveVersion = "${project.version}-forge+neoforge1.20.1"
     manifest {

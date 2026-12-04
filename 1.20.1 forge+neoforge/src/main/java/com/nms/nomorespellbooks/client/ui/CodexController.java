@@ -4,16 +4,22 @@ import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
 import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellTask;
+import com.nms.nomorespellbooks.logic.DropRules;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.SlotCost;
 import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.network.NmsNetwork;
 import com.nms.nomorespellbooks.network.NmsPayloads;
+import com.nms.nomorespellbooks.world.NmsAttributes;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -108,7 +114,7 @@ public final class CodexController {
             if (!matches(q, name)) continue;
             int ticks = NmsClientData.installTicksFor();
             String detail = "max Lv " + effCap + (ticks > 0 ? "  ·  install " + formatTicks(ticks) : "");
-            rows.add(new Row(id, spell, name, detail, effCap, min, max, cap, -1, false, ticks));
+            rows.add(new Row(id, spell, name, detail, chosenLevel(id, min, max, cap), min, max, cap, -1, false, ticks));
         }
     }
 
@@ -125,7 +131,6 @@ public final class CodexController {
             if (spell == null) continue;
             String name = nameOf(spell, info.spellId(), player);
             if (!matches(q, name)) continue;
-
             // Locked spells stay listed rather than vanishing, so holding an Eldritch scroll you have
             // not researched yet reads as "not yet" instead of "this scroll does nothing".
             boolean locked = IronsSpellsBridge.isLockedFor(spell, player);
@@ -136,6 +141,12 @@ public final class CodexController {
             rows.add(new Row(info.spellId(), spell, name, detail,
                 info.level(), 0, 0, 0, slot, locked, ticks));
         }
+    }
+
+    /** Ticks as {@code m:ss} (or {@code Ns} under a minute), matching the server's chat messages. */
+    public static String formatTicks(int ticks) {
+        int seconds = Math.max(0, ticks) / 20;
+        return seconds < 60 ? seconds + "s" : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
     private void buildTeach(String q, Player player) {
@@ -208,18 +219,13 @@ public final class CodexController {
         };
     }
 
-    /** Ticks as {@code m:ss} (or {@code Ns} under a minute), matching the server's chat messages. */
-    public static String formatTicks(int ticks) {
-        int seconds = Math.max(0, ticks) / 20;
-        return seconds < 60 ? seconds + "s" : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
-    }
-
     /** The row's in-progress task, or null when this row is not what the player is researching. */
     public static SpellTask taskFor(Row row, Tab tab) {
         SpellTask t = NmsClientData.task;
         if (t == null || !t.spellId().equals(row.id())) return null;
         return switch (tab) {
-            case LEARN -> t.kind() == SpellTask.Kind.LEARN ? t : null;
+            // Two scrolls of one spell are two icons; only the scroll being studied is in progress.
+            case LEARN -> t.kind() == SpellTask.Kind.LEARN && t.slot() == row.inventorySlot() ? t : null;
             case TEACH -> t.isSession() ? t : null;
             case INSTALLED, LEARNED -> t.kind() == SpellTask.Kind.INSTALL ? t : null;
         };
@@ -227,6 +233,117 @@ public final class CodexController {
 
     /** True when a task is running, so other learn/install buttons should read as unavailable. */
     public static boolean busy() { return NmsClientData.task != null; }
+
+    // ---- slots, chosen levels, teaching lock -----------------------------
+
+    public static boolean slotsEnabled() { return NmsClientData.slotsEnabled; }
+
+    /** The local player's slot budget (meaningful only while slots are enabled). */
+    public static int slotBudget() {
+        Player p = Minecraft.getInstance().player;
+        return p == null ? 0 : SlotCost.budget(p.getAttributeValue(NmsAttributes.SPELL_SLOTS.get()));
+    }
+
+    public static int costOf(ResourceLocation id, int level) { return NmsClientData.costs.costAt(id, level); }
+
+    /**
+     * Slots the loadout takes, plus a timed install still running, leaving out {@code exclude} — the
+     * same count the server uses.
+     */
+    public static int slotsUsed(@Nullable ResourceLocation exclude) {
+        int used = 0;
+        for (InstalledEntry e : NmsClientData.INSTALLED)
+            if (!e.spellId().equals(exclude)) used += costOf(e.spellId(), e.level());
+        SpellTask t = NmsClientData.task;
+        if (t != null && t.kind() == SpellTask.Kind.INSTALL && !t.spellId().equals(exclude))
+            used += costOf(t.spellId(), t.level());
+        return used;
+    }
+
+    /** Whether installing {@code id} at {@code level} fits the slot budget. */
+    public static boolean fitsInstall(ResourceLocation id, int level) {
+        return SlotCost.fitsInstall(slotsEnabled(), slotBudget(), slotsUsed(id), costOf(id, level));
+    }
+
+    /** Whether an installed spell may move from {@code oldLevel} to {@code newLevel}. */
+    public static boolean fitsLevelChange(ResourceLocation id, int oldLevel, int newLevel) {
+        return SlotCost.fitsLevelChange(slotsEnabled(), slotBudget(), slotsUsed(null),
+            costOf(id, oldLevel), costOf(id, newLevel));
+    }
+
+    /** The saved level for a learned spell, clamped; the effective cap when none is saved. */
+    public static int chosenLevel(ResourceLocation id, int min, int max, int cap) {
+        return InstallRules.installLevel(NmsClientData.CHOSEN.get(id), min, max, cap);
+    }
+
+    public void setChosenLevel(ResourceLocation id, int level) {
+        NmsClientData.CHOSEN.put(id, level);
+        toServer(new NmsPayloads.SetChosenLevel(id, level));
+    }
+
+    /** A teaching session is blocking every codex action except Cancel. */
+    public static boolean locked() {
+        SpellTask t = NmsClientData.task;
+        return t != null && t.isSession() && NmsClientData.teachLocksCodex;
+    }
+
+    public static DropRules.Source sourceOf(Tab tab) {
+        return switch (tab) {
+            case INSTALLED -> DropRules.Source.INSTALLED;
+            case LEARNED -> DropRules.Source.LEARNED;
+            case LEARN -> DropRules.Source.LEARN;
+            case TEACH -> DropRules.Source.TEACH;
+        };
+    }
+
+    public static DropRules.Target targetOf(Tab tab) {
+        return switch (tab) {
+            case INSTALLED -> DropRules.Target.TAB_INSTALLED;
+            case LEARNED -> DropRules.Target.TAB_LEARNED;
+            case LEARN -> DropRules.Target.TAB_LEARN;
+            case TEACH -> DropRules.Target.TAB_TEACH;
+        };
+    }
+
+    /**
+     * Apply a drop of {@code row} (at {@code index} in the current rows) onto {@code target}.
+     * Returns the reason when the drop is refused here (shown in the codex footer), otherwise null —
+     * also when the drop simply does nothing. The server re-checks everything.
+     */
+    @Nullable
+    public Component drop(Row row, int index, DropRules.Target target, boolean searching, int gap) {
+        DropRules.Action action = DropRules.of(sourceOf(tab), target, searching);
+        if (action == DropRules.Action.NONE) return null;
+        if (locked()) return Component.translatable("message.nomorespellbooks.teach_session_locked");
+        switch (action) {
+            case REORDER -> applyReorder(index, gap);
+            case UNINSTALL -> uninstall(row.id());
+            case INSTALL -> {
+                SpellTask running = NmsClientData.task;
+                if (running != null) return busyMessage(running);
+                if (!fitsInstall(row.id(), row.level())) {
+                    int cost = costOf(row.id(), row.level());
+                    return Component.translatable("message.nomorespellbooks.slots_full",
+                        cost, Math.max(0, slotBudget() - slotsUsed(row.id())));
+                }
+                install(row.id(), row.level());
+            }
+            case LEARN -> {
+                SpellTask running = NmsClientData.task;
+                if (running != null) return busyMessage(running);
+                if (row.locked()) return IronsSpellsBridge.lockedMessage(row.spell());
+                learn(row.inventorySlot(), row.id(), row.level());
+            }
+            default -> { }
+        }
+        return null;
+    }
+
+    private static Component busyMessage(SpellTask running) {
+        AbstractSpell spell = IronsSpellsBridge.spell(running.spellId());
+        return Component.translatable("message.nomorespellbooks.task_busy",
+            spell != null ? spell.getDisplayName(Minecraft.getInstance().player) : Component.literal(running.spellId().toString()));
+    }
 
     // ---- actions --------------------------------------------------------
 

@@ -20,9 +20,9 @@ import javax.annotation.Nullable;
  *   /gamerule nmsSpellLearnTimeTicksPerLevel 200
  *   /gamerule nmsSpellInstallTakesTime true
  *   /gamerule nmsSpellInstallTimeTicks 100
- *   /gamerule nmsMaxInstalledSpells 5
  *   /gamerule nmsSpellTeachEnabled true
  *   /gamerule nmsSpellTeachRange 8
+ *   /gamerule nmsSpellTeachLocksCodex true
  * </pre>
  *
  * <p>{@code nmsSpellLearnTimeTicks} / {@code ...PerLevel} are the fallback used for any spell the
@@ -40,9 +40,9 @@ public final class NmsGameRules {
     public static GameRules.Key<GameRules.IntegerValue> LEARN_TIME_PER_LEVEL;
     public static GameRules.Key<GameRules.BooleanValue> INSTALL_TAKES_TIME;
     public static GameRules.Key<GameRules.IntegerValue> INSTALL_TIME_TICKS;
-    public static GameRules.Key<GameRules.IntegerValue> MAX_INSTALLED;
     public static GameRules.Key<GameRules.BooleanValue> TEACH_ENABLED;
     public static GameRules.Key<GameRules.IntegerValue> TEACH_RANGE;
+    public static GameRules.Key<GameRules.BooleanValue> TEACH_LOCKS_CODEX;
 
     /**
      * Registers the rules. Must run before a level is loaded (called from common setup), because
@@ -61,12 +61,12 @@ public final class NmsGameRules {
             GameRules.BooleanValue.create(false, (server, v) -> broadcast(server)));
         INSTALL_TIME_TICKS = GameRules.register("nmsSpellInstallTimeTicks", GameRules.Category.PLAYER,
             GameRules.IntegerValue.create(100, (server, v) -> broadcast(server)));
-        MAX_INSTALLED = GameRules.register("nmsMaxInstalledSpells", GameRules.Category.PLAYER,
-            GameRules.IntegerValue.create(0, (server, v) -> broadcast(server)));
         TEACH_ENABLED = GameRules.register("nmsSpellTeachEnabled", GameRules.Category.PLAYER,
             GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
         TEACH_RANGE = GameRules.register("nmsSpellTeachRange", GameRules.Category.PLAYER,
             GameRules.IntegerValue.create(8, (server, v) -> broadcast(server)));
+        TEACH_LOCKS_CODEX = GameRules.register("nmsSpellTeachLocksCodex", GameRules.Category.PLAYER,
+            GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
     }
 
     // ---- reads -----------------------------------------------------------
@@ -93,19 +93,22 @@ public final class NmsGameRules {
         return Math.max(0, integer(level, INSTALL_TIME_TICKS, 100));
     }
 
-    /** Maximum spells that may be installed at once; 0 = unlimited. */
-    public static int maxInstalled(@Nullable Level level) {
-        return Math.max(0, integer(level, MAX_INSTALLED, 0));
-    }
-
     /** Whether players may teach each other spells in this world. */
     public static boolean teachEnabled(@Nullable Level level) {
-        return bool(level, TEACH_ENABLED, true);
+        return com.nms.nomorespellbooks.Config.allowTeaching() && bool(level, TEACH_ENABLED, true);
     }
 
     /** How far apart a teacher and learner may be during a timed teaching; 0 = unlimited. */
     public static int teachRange(@Nullable Level level) {
         return Math.max(0, integer(level, TEACH_RANGE, 8));
+    }
+
+    /**
+     * Whether a teaching session (teacher or learner) blocks every other codex action until it ends
+     * or is cancelled. Off: only starting a second task is refused, as before 1.5.0.
+     */
+    public static boolean teachLocksCodex(@Nullable Level level) {
+        return bool(level, TEACH_LOCKS_CODEX, true);
     }
 
     private static boolean bool(@Nullable Level level, GameRules.Key<GameRules.BooleanValue> key, boolean def) {

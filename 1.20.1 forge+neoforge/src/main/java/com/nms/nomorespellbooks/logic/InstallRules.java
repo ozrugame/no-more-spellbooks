@@ -17,6 +17,14 @@ public final class InstallRules {
         return Math.max(lo, Math.min(requested, hi));
     }
 
+    /**
+     * Level to install a spell at: the player's saved chosen level clamped into range, or the
+     * effective cap when they never chose one ({@code chosen == null}).
+     */
+    public static int installLevel(Integer chosen, int spellMin, int spellMax, int learnedCap) {
+        return clampLevel(chosen == null ? Integer.MAX_VALUE : chosen, spellMin, spellMax, learnedCap);
+    }
+
     /** A spell can be installed only if it has been learned at level >= 1. */
     public static boolean canInstall(int learnedCap) {
         return learnedCap >= 1;
@@ -38,13 +46,5 @@ public final class InstallRules {
      */
     public static boolean isLearnable(boolean locked, int currentLearned, int scrollLevel) {
         return !locked && isScrollLearnable(currentLearned, scrollLevel);
-    }
-
-    /**
-     * Whether installing this spell keeps the loadout within its cap. A spell already installed always
-     * fits (changing its level must never be blocked), and {@code max <= 0} means unlimited.
-     */
-    public static boolean fitsInstallCap(int max, int installedCount, boolean alreadyInstalled) {
-        return alreadyInstalled || max <= 0 || installedCount < max;
     }
 }

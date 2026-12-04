@@ -26,6 +26,9 @@ public class NoMoreSpellbooks {
         LOG.info("No More Spellbooks initializing");
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         modBus.addListener(this::commonSetup);
+        com.nms.nomorespellbooks.world.NmsAttributes.ATTRIBUTES.register(modBus);
+        modBus.addListener(com.nms.nomorespellbooks.world.NmsAttributes::onAttributeModify);
+        modBus.addListener(this::onConfigReload);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
 
@@ -40,6 +43,7 @@ public class NoMoreSpellbooks {
         forgeBus.addListener(this::onLogin);
         forgeBus.addListener(this::onLogout);
         forgeBus.addListener(this::onRespawn);
+        forgeBus.addListener(this::onClone);
         forgeBus.addListener(this::onChangedDimension);
     }
 
@@ -54,6 +58,7 @@ public class NoMoreSpellbooks {
 
     private void onAddReloadListener(net.minecraftforge.event.AddReloadListenerEvent e) {
         e.addListener(new com.nms.nomorespellbooks.data.SpellTimesReload());
+        e.addListener(new com.nms.nomorespellbooks.data.SpellCostsReload());
     }
 
     /** Fires on login and on {@code /reload}: push the world's timing rules + learn-time table. */
@@ -66,8 +71,34 @@ public class NoMoreSpellbooks {
         }
     }
 
+    /** A config edit while the server runs (enableSpellSlots) reaches every open codex at once. */
+    private void onConfigReload(net.minecraftforge.fml.event.config.ModConfigEvent.Reloading e) {
+        if (e.getConfig().getSpec() == Config.SPEC) {
+            // Config reloads arrive on the file-watcher thread; touch players on the server thread.
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) server.execute(() -> com.nms.nomorespellbooks.network.NmsNetwork.sendSettingsToAll(server));
+        }
+    }
+
+    /**
+     * Keep the spell_slots base whenever the player entity is recreated — death, and on 1.20.1 also
+     * leaving the End, where vanilla does not carry attributes over.
+     */
+    private void onClone(PlayerEvent.Clone e) {
+        var from = e.getOriginal().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS.get());
+        var to = e.getEntity().getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS.get());
+        if (from != null && to != null) to.setBaseValue(from.getBaseValue());
+    }
+
     private void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp) {
+            // First join on 1.5.0+: give the player the server's default slot budget, once, so later
+            // /attribute edits and config changes never overwrite it.
+            if (!com.nms.nomorespellbooks.data.NmsAttachments.slotsInitialized(sp)) {
+                var slots = sp.getAttribute(com.nms.nomorespellbooks.world.NmsAttributes.SPELL_SLOTS.get());
+                if (slots != null) slots.setBaseValue(Config.defaultSpellSlots());
+                com.nms.nomorespellbooks.data.NmsAttachments.markSlotsInitialized(sp);
+            }
             com.nms.nomorespellbooks.network.NmsNetwork.sendSettings(sp);
             com.nms.nomorespellbooks.network.NmsServerHandler.syncTo(sp);
         }

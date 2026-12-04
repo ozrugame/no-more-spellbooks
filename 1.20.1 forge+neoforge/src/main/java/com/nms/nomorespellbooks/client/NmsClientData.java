@@ -28,7 +28,12 @@ public final class NmsClientData {
     public static volatile int learnTicksPerLevel = 200;
     public static volatile boolean installTakesTime = false;
     public static volatile int installTicks = 100;
-    public static volatile int maxInstalled = 0;
+    public static volatile boolean teachLocksCodex = true;
+    public static volatile boolean slotsEnabled = false;
+    public static volatile boolean unlearnEnabled = true;
+    public static volatile com.nms.nomorespellbooks.data.SpellCosts costs = com.nms.nomorespellbooks.data.SpellCosts.EMPTY;
+    /** The player's chosen level per spell, as last synced. */
+    public static final Map<ResourceLocation, Integer> CHOSEN = new java.util.HashMap<>();
     public static volatile boolean teachEnabled = true;
     public static volatile int teachRange = 8;
     public static volatile SpellTimes times = SpellTimes.EMPTY;
@@ -62,6 +67,12 @@ public final class NmsClientData {
         catch (Throwable ignored) {}
     }
 
+    public static void onSyncChosen(NmsPayloads.SyncChosenLevels p) {
+        CHOSEN.clear();
+        CHOSEN.putAll(p.levels());
+        dirty = true;
+    }
+
     public static void onSyncTask(NmsPayloads.SyncTask p) {
         SpellTask before = task;
         task = p.task();
@@ -78,7 +89,10 @@ public final class NmsClientData {
         learnTicksPerLevel = p.learnTicksPerLevel();
         installTakesTime = p.installTakesTime();
         installTicks = p.installTicks();
-        maxInstalled = p.maxInstalled();
+        teachLocksCodex = p.teachLocksCodex();
+        slotsEnabled = p.slotsEnabled();
+        unlearnEnabled = p.unlearnEnabled();
+        costs = new com.nms.nomorespellbooks.data.SpellCosts(p.costs());
         teachEnabled = p.teachEnabled();
         teachRange = p.teachRange();
         times = new SpellTimes(p.times());

@@ -2,6 +2,7 @@ package com.nms.nomorespellbooks.network;
 
 import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.data.InstalledEntry;
+import com.nms.nomorespellbooks.data.SpellCosts;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import net.minecraft.core.UUIDUtil;
@@ -105,16 +106,21 @@ public final class NmsPayloads {
      * hence the explicit sync on login, on {@code /reload}, and on any {@code /gamerule} change.
      *
      * <p>Hand-written codec: {@code StreamCodec.composite} accepts at most six components on 1.21.1
-     * and this record has seven.</p>
+     * and this record has more. Field order on the wire is the record's order.</p>
      */
     public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
-                               boolean installTakesTime, int installTicks, int maxInstalled,
+                               boolean installTakesTime, int installTicks,
                                Map<ResourceLocation, SpellTimes.Entry> times,
-                               boolean teachEnabled, int teachRange) implements CustomPacketPayload {
+                               boolean teachEnabled, int teachRange, boolean teachLocksCodex,
+                               boolean slotsEnabled, Map<ResourceLocation, SpellCosts.Entry> costs,
+                               boolean unlearnEnabled)
+        implements CustomPacketPayload {
         public static final Type<SyncSettings> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_settings"));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, Map<ResourceLocation, SpellTimes.Entry>> TIMES =
             ByteBufCodecs.map(HashMap::new, ResourceLocation.STREAM_CODEC, SpellTimes.Entry.STREAM_CODEC);
+        private static final StreamCodec<RegistryFriendlyByteBuf, Map<ResourceLocation, SpellCosts.Entry>> COSTS =
+            ByteBufCodecs.map(HashMap::new, ResourceLocation.STREAM_CODEC, SpellCosts.Entry.STREAM_CODEC.cast());
 
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncSettings> CODEC = StreamCodec.of(
             (buf, v) -> {
@@ -123,17 +129,40 @@ public final class NmsPayloads {
                 buf.writeVarInt(v.learnTicksPerLevel());
                 buf.writeBoolean(v.installTakesTime());
                 buf.writeVarInt(v.installTicks());
-                buf.writeVarInt(v.maxInstalled());
                 TIMES.encode(buf, v.times());
                 buf.writeBoolean(v.teachEnabled());
                 buf.writeVarInt(v.teachRange());
+                buf.writeBoolean(v.teachLocksCodex());
+                buf.writeBoolean(v.slotsEnabled());
+                COSTS.encode(buf, v.costs());
+                buf.writeBoolean(v.unlearnEnabled());
             },
             buf -> new SyncSettings(
                 buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
-                buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+                buf.readBoolean(), buf.readVarInt(),
                 TIMES.decode(buf),
-                buf.readBoolean(), buf.readVarInt()));
+                buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
+                buf.readBoolean(), COSTS.decode(buf), buf.readBoolean()));
 
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Client → server: remember {@code level} as the chosen level for a learned spell. */
+    public record SetChosenLevel(ResourceLocation spellId, int level) implements CustomPacketPayload {
+        public static final Type<SetChosenLevel> TYPE = new Type<>(NoMoreSpellbooks.loc("set_chosen_level"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetChosenLevel> CODEC = StreamCodec.composite(
+            ResourceLocation.STREAM_CODEC, SetChosenLevel::spellId,
+            ByteBufCodecs.VAR_INT, SetChosenLevel::level,
+            SetChosenLevel::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Server → client: the player's chosen level per spell. */
+    public record SyncChosenLevels(Map<ResourceLocation, Integer> levels) implements CustomPacketPayload {
+        public static final Type<SyncChosenLevels> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_chosen_levels"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncChosenLevels> CODEC = StreamCodec.composite(
+            ByteBufCodecs.map(HashMap::new, ResourceLocation.STREAM_CODEC, ByteBufCodecs.VAR_INT), SyncChosenLevels::levels,
+            SyncChosenLevels::new);
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
