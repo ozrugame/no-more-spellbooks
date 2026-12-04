@@ -112,7 +112,8 @@ public final class NmsPayloads {
                                boolean installTakesTime, int installTicks,
                                Map<ResourceLocation, SpellTimes.Entry> times,
                                boolean teachEnabled, int teachRange, boolean teachLocksCodex,
-                               boolean slotsEnabled, Map<ResourceLocation, SpellCosts.Entry> costs)
+                               boolean slotsEnabled, Map<ResourceLocation, SpellCosts.Entry> costs,
+                               boolean unlearnEnabled)
         implements CustomPacketPayload {
         public static final Type<SyncSettings> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_settings"));
 
@@ -134,13 +135,14 @@ public final class NmsPayloads {
                 buf.writeBoolean(v.teachLocksCodex());
                 buf.writeBoolean(v.slotsEnabled());
                 COSTS.encode(buf, v.costs());
+                buf.writeBoolean(v.unlearnEnabled());
             },
             buf -> new SyncSettings(
                 buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
                 buf.readBoolean(), buf.readVarInt(),
                 TIMES.decode(buf),
                 buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
-                buf.readBoolean(), COSTS.decode(buf)));
+                buf.readBoolean(), COSTS.decode(buf), buf.readBoolean()));
 
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

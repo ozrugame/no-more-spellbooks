@@ -128,6 +128,10 @@ public final class NmsServerHandler {
         ctx.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) ctx.player();
             if (refuseIfLocked(player)) return;
+            if (!Config.allowUnlearn()) {
+                refuse(player, Component.translatable("message.nomorespellbooks.unlearn_disabled"));
+                return;
+            }
             unlearnSpell(player, p.spellId());
             finishUnlearn(player);
         });

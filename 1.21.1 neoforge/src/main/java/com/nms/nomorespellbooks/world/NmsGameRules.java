@@ -95,7 +95,7 @@ public final class NmsGameRules {
 
     /** Whether players may teach each other spells in this world. */
     public static boolean teachEnabled(@Nullable Level level) {
-        return bool(level, TEACH_ENABLED, true);
+        return com.nms.nomorespellbooks.Config.allowTeaching() && bool(level, TEACH_ENABLED, true);
     }
 
     /** How far apart a teacher and learner may be during a timed teaching; 0 = unlimited. */

@@ -52,8 +52,9 @@ public class NoMoreSpellbooks {
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
         // "3" since 1.5.0 changed the settings snapshot and added chosen levels; "2" was 1.4.0's
-        // teaching payloads. An older client is refused at login rather than failing mid-game.
-        PayloadRegistrar r = e.registrar("3");
+        // teaching payloads; "4" when SyncSettings gained unlearnEnabled. An older client is refused at
+        // login rather than failing mid-game.
+        PayloadRegistrar r = e.registrar("4");
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);

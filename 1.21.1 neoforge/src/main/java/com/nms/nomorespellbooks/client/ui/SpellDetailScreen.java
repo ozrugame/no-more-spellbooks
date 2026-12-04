@@ -1,6 +1,7 @@
 package com.nms.nomorespellbooks.client.ui;
 
 import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
+import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.client.ui.CodexController.Row;
 import com.nms.nomorespellbooks.client.ui.CodexController.Tab;
 import com.nms.nomorespellbooks.data.SpellTask;
@@ -118,7 +119,8 @@ public class SpellDetailScreen extends Screen implements NmsRefreshable {
                     actions.add(button(Component.literal(install),
                         !locked && !busy && CodexController.fitsInstall(id, level),
                         () -> { controller.install(id, level); back(); }));
-                    actions.add(button(Component.literal("Unlearn"), !locked, () -> { controller.unlearn(id); back(); }));
+                    if (NmsClientData.unlearnEnabled)
+                        actions.add(button(Component.literal("Unlearn"), !locked, () -> { controller.unlearn(id); back(); }));
                 }
                 case LEARN -> actions.add(button(Component.literal("Learn"), !locked && !busy && !row.locked(),
                     () -> { controller.learn(row.inventorySlot(), id, row.level()); back(); }));

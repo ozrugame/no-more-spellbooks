@@ -32,6 +32,7 @@ public final class NmsClientData {
     public static volatile int installTicks = 100;
     public static volatile boolean teachLocksCodex = true;
     public static volatile boolean slotsEnabled = false;
+    public static volatile boolean unlearnEnabled = true;
     public static volatile SpellCosts costs = SpellCosts.EMPTY;
     /** The player's chosen level per spell, as last synced. */
     public static final Map<ResourceLocation, Integer> CHOSEN = new HashMap<>();
@@ -101,6 +102,7 @@ public final class NmsClientData {
             teachRange = p.teachRange();
             teachLocksCodex = p.teachLocksCodex();
             slotsEnabled = p.slotsEnabled();
+            unlearnEnabled = p.unlearnEnabled();
             costs = new SpellCosts(p.costs());
             times = new SpellTimes(p.times());
             dirty = true;

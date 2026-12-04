@@ -29,7 +29,8 @@ public final class NmsSettings {
             NmsGameRules.teachRange(level),
             NmsGameRules.teachLocksCodex(level),
             Config.enableSpellSlots(),
-            SpellCostsReload.active().view()));
+            SpellCostsReload.active().view(),
+            Config.allowUnlearn()));
     }
 
     public static void sendToAll(MinecraftServer server) {

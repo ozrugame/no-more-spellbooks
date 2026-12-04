@@ -9,6 +9,8 @@ public final class Config {
     private static final ModConfigSpec.BooleanValue REFUND_INK;
     private static final ModConfigSpec.BooleanValue ENABLE_SLOTS;
     private static final ModConfigSpec.IntValue DEFAULT_SLOTS;
+    private static final ModConfigSpec.BooleanValue ALLOW_UNLEARN;
+    private static final ModConfigSpec.BooleanValue ALLOW_TEACHING;
 
     // CLIENT
     public static final ModConfigSpec CLIENT_SPEC;
@@ -36,6 +38,17 @@ public final class Config {
                 "time they join. Later changes only affect players who have not joined yet; use",
                 "/attribute <player> nomorespellbooks:spell_slots base set <n> for existing players.")
             .defineInRange("defaultSpellSlots", 10, 0, 1024);
+
+        b.comment("Switch codex features off for every world on this server or pack.").push("features");
+        ALLOW_UNLEARN = b.comment(
+                "Players can forget a learned spell (the Unlearn button and the self form of",
+                "/nomorespellbooks_unlearn). Ops can still use the command either way.")
+            .define("allowUnlearn", true);
+        ALLOW_TEACHING = b.comment(
+                "Players can teach spells to each other. false hides the Teach tab in every world,",
+                "whatever the nmsSpellTeachEnabled game rule says.")
+            .define("allowTeaching", true);
+        b.pop();
         SPEC = b.build();
 
         ModConfigSpec.Builder c = new ModConfigSpec.Builder();
@@ -51,6 +64,8 @@ public final class Config {
     public static boolean refundInkOnUnlearn() { return REFUND_INK.get(); }
     public static boolean enableSpellSlots() { return ENABLE_SLOTS.get(); }
     public static int defaultSpellSlots() { return DEFAULT_SLOTS.get(); }
+    public static boolean allowUnlearn() { return ALLOW_UNLEARN.get(); }
+    public static boolean allowTeaching() { return ALLOW_TEACHING.get(); }
 
     /** Codex UI style; any unexpected value falls back to 0 (default). */
     public static int uiStyle() {
