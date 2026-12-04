@@ -291,6 +291,13 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
+    /**
+     * Unused since the icon grid (1.5.0). Kept because TCOE Core ("classes" 0.0.3) injects into it
+     * with require=1, and the game crashes at launch if it is missing. Do not rename or remove.
+     */
+    @SuppressWarnings("unused")
+    private List<?> controlsFor(Row row, int x, int y, int w) { return List.of(); }
+
     // ---- input ----------------------------------------------------------
 
     @Override
