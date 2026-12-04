@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.1
+
+> **Upgrading:** client and server must both run 1.5.1; a 1.5.0 client cannot join a 1.5.1 server.
+
+### Fixed
+
+**Crash at launch alongside The Clash of Epochs Core** (`classes-0.0.3-1.20.1.jar`). That mod patches
+the book-style codex, and 1.5.0 removed a method it relies on, so the game failed with
+"Mixin apply failed … mixins.classes.json". 1.5.1 keeps that method, and both mods load together.
+
+### Added
+
+**Turn codex features off for a whole server or pack.** A new `[features]` section in
+`config/nomorespellbooks-common.toml`:
+
+- `allowUnlearn = false` removes the Unlearn button. The server refuses unlearning too, and
+  `/nomorespellbooks_unlearn` only works for ops.
+- `allowTeaching = false` turns teaching off in every world and hides the Teach tab, whatever the
+  `nmsSpellTeachEnabled` game rule says.
+
+Both default to `true`.
+
 ## 1.5.0
 
 The Spell Codex is rebuilt around spell icons, and the loadout limit becomes a per-player slot
