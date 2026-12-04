@@ -106,6 +106,10 @@ public final class NmsServerHandler {
     /** UI "Unlearn" button: forget one spell, then reconcile Iron's and re-sync. */
     public static void unlearn(NmsPayloads.UnlearnSpell p, ServerPlayer player) {
         if (player == null || refuseIfLocked(player)) return;
+        if (!com.nms.nomorespellbooks.Config.allowUnlearn()) {
+            refuse(player, Component.translatable("message.nomorespellbooks.unlearn_disabled"));
+            return;
+        }
         unlearnSpell(player, p.spellId());
         finishUnlearn(player);
     }

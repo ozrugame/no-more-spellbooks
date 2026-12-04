@@ -41,7 +41,7 @@ public final class NmsPayloads {
     public record SyncSettings(boolean learnTakesTime, int learnBaseTicks, int learnTicksPerLevel,
                                boolean installTakesTime, int installTicks,
                                boolean teachEnabled, int teachRange, boolean teachLocksCodex,
-                               boolean slotsEnabled,
+                               boolean slotsEnabled, boolean unlearnEnabled,
                                Map<ResourceLocation, SpellTimes.Entry> times,
                                Map<ResourceLocation, SpellCosts.Entry> costs) {}
 

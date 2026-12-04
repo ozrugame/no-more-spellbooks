@@ -33,7 +33,8 @@ public final class NmsNetwork {
     // the handshake, so the version has to change whenever a payload's shape changes like this.
     // "3" since 1.5.0: SyncSettings dropped maxInstalled and gained teachLocksCodex, slotsEnabled and
     // the slot cost table, and chosen levels got their own messages.
-    private static final String VERSION = "3";
+    // "4": SyncSettings gained unlearnEnabled (allowUnlearn config).
+    private static final String VERSION = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         NoMoreSpellbooks.loc("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -153,6 +154,7 @@ public final class NmsNetwork {
                 buf.writeVarInt(m.teachRange());
                 buf.writeBoolean(m.teachLocksCodex());
                 buf.writeBoolean(m.slotsEnabled());
+                buf.writeBoolean(m.unlearnEnabled());
                 buf.writeVarInt(m.times().size());
                 m.times().forEach((id, e) -> {
                     buf.writeResourceLocation(id);
@@ -178,6 +180,7 @@ public final class NmsNetwork {
                 int teachRange = buf.readVarInt();
                 boolean teachLocksCodex = buf.readBoolean();
                 boolean slotsEnabled = buf.readBoolean();
+                boolean unlearnEnabled = buf.readBoolean();
                 int n = buf.readVarInt();
                 Map<ResourceLocation, SpellTimes.Entry> times = new HashMap<>();
                 for (int i = 0; i < n; i++) {
@@ -196,7 +199,7 @@ public final class NmsNetwork {
                     costs.put(id, new SpellCosts.Entry(flat, ranges));
                 }
                 return new NmsPayloads.SyncSettings(learnTime, base, perLevel, installTime,
-                    installTicks, teachEnabled, teachRange, teachLocksCodex, slotsEnabled, times, costs);
+                    installTicks, teachEnabled, teachRange, teachLocksCodex, slotsEnabled, unlearnEnabled, times, costs);
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncSettings(m); ctx.get().setPacketHandled(true); })
             .add();
@@ -266,6 +269,7 @@ public final class NmsNetwork {
             NmsGameRules.teachRange(level),
             NmsGameRules.teachLocksCodex(level),
             com.nms.nomorespellbooks.Config.enableSpellSlots(),
+            com.nms.nomorespellbooks.Config.allowUnlearn(),
             SpellTimesReload.active().view(),
             com.nms.nomorespellbooks.data.SpellCostsReload.active().view()));
     }

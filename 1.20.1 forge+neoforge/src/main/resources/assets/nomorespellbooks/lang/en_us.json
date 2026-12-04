@@ -52,6 +52,7 @@
   "message.nomorespellbooks.use_codex": "Learning takes time in this world — study the scroll from the Spell Codex.",
 
   "message.nomorespellbooks.teach_disabled": "Teaching spells is disabled in this world.",
+  "message.nomorespellbooks.unlearn_disabled": "Unlearning spells is disabled on this server.",
   "message.nomorespellbooks.teach_no_target": "That player is not here.",
   "message.nomorespellbooks.teach_too_far": "%s is too far away.",
   "message.nomorespellbooks.teach_knows_already": "%s already knows that spell at least that well.",
