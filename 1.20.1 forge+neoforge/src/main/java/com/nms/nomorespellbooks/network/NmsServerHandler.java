@@ -3,14 +3,19 @@ package com.nms.nomorespellbooks.network;
 import com.nms.nomorespellbooks.Config;
 import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
 import com.nms.nomorespellbooks.data.ActiveTask;
+import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.InstalledSpells;
 import com.nms.nomorespellbooks.data.LearnedSpells;
 import com.nms.nomorespellbooks.data.NmsAttachments;
+import com.nms.nomorespellbooks.data.SpellCosts;
+import com.nms.nomorespellbooks.data.SpellCostsReload;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
 import com.nms.nomorespellbooks.data.TeachOffers;
 import com.nms.nomorespellbooks.logic.InstallRules;
+import com.nms.nomorespellbooks.logic.SlotCost;
 import com.nms.nomorespellbooks.logic.TeachRules;
+import com.nms.nomorespellbooks.world.NmsAttributes;
 import com.nms.nomorespellbooks.world.NmsGameRules;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.network.chat.Component;
@@ -30,7 +35,7 @@ public final class NmsServerHandler {
     private NmsServerHandler() {}
 
     public static void learn(NmsPayloads.LearnSpell p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
         ItemStack stack = player.getInventory().getItem(p.slot());
         var info = IronsSpellsBridge.readScroll(stack);
         if (info == null || !info.spellId().equals(p.spellId()) || info.level() != p.level()) return;
@@ -58,33 +63,53 @@ public final class NmsServerHandler {
     }
 
     public static void install(NmsPayloads.InstallSpell p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
         requestInstall(player, p.spellId(), p.level());
     }
 
     public static void setLevel(NmsPayloads.SetLevel p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
         if (NmsAttachments.installed(player).find(p.spellId()).isEmpty()) return;
         // Already in the loadout: re-levelling is a tweak to an existing install, not a new one, so it
         // is never put behind the install timer.
-        applyInstall(player, p.spellId(), p.level());
+        if (applyInstall(player, p.spellId(), p.level(), false)) {
+            // Re-levelling an installed spell is the player picking a level: remember it for reinstalls.
+            NmsAttachments.installed(player).find(p.spellId())
+                .ifPresent(e -> NmsAttachments.chosen(player).set(p.spellId(), e.level()));
+            syncTo(player);
+        }
+    }
+
+    /** Remember the level a player picked for a learned spell, clamped into its range. */
+    public static void setChosenLevel(NmsPayloads.SetChosenLevel p, ServerPlayer player) {
+        if (player == null || refuseIfLocked(player)) return;
+        AbstractSpell spell = IronsSpellsBridge.spell(p.spellId());
+        int cap = NmsAttachments.learned(player).cap(p.spellId());
+        if (spell == null || !InstallRules.canInstall(cap)) return;
+        NmsAttachments.chosen(player).set(p.spellId(), InstallRules.clampLevel(p.level(),
+            IronsSpellsBridge.spellMin(spell), IronsSpellsBridge.spellMax(spell), cap));
+        syncTo(player);
     }
 
     public static void reorder(NmsPayloads.ReorderInstalled p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
         NmsAttachments.installed(player).reorder(p.order());
         syncTo(player);
     }
 
     public static void uninstall(NmsPayloads.Uninstall p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
         NmsAttachments.installed(player).remove(p.spellId());
         syncTo(player);
     }
 
     /** UI "Unlearn" button: forget one spell, then reconcile Iron's and re-sync. */
     public static void unlearn(NmsPayloads.UnlearnSpell p, ServerPlayer player) {
-        if (player == null) return;
+        if (player == null || refuseIfLocked(player)) return;
+        if (!com.nms.nomorespellbooks.Config.allowUnlearn()) {
+            refuse(player, Component.translatable("message.nomorespellbooks.unlearn_disabled"));
+            return;
+        }
         unlearnSpell(player, p.spellId());
         finishUnlearn(player);
     }
@@ -210,8 +235,10 @@ public final class NmsServerHandler {
         }
         if (task.kind() == SpellTask.Kind.LEARN) {
             finishLearn(player, task.slot(), task.spellId(), task.level());
-        } else {
-            applyInstall(player, task.spellId(), task.level());
+        } else if (!applyInstall(player, task.spellId(), task.level(), true)) {
+            // The slot budget changed while the timer ran (an item came off, costs were reloaded).
+            syncTo(player);
+            return;
         }
         player.displayClientMessage(Component.translatable(
             task.kind() == SpellTask.Kind.LEARN
@@ -271,7 +298,7 @@ public final class NmsServerHandler {
      * short-lived offer and sends the prompt to the learner; nothing is granted until they accept.
      */
     public static void teachRequest(NmsPayloads.TeachRequest p, ServerPlayer teacher) {
-        if (teacher == null) return;
+        if (teacher == null || refuseIfLocked(teacher)) return;
         if (!NmsGameRules.teachEnabled(teacher.level())) {
             refuse(teacher, Component.translatable("message.nomorespellbooks.teach_disabled"));
             return;
@@ -492,6 +519,7 @@ public final class NmsServerHandler {
     public static boolean unlearnSpell(ServerPlayer player, ResourceLocation id) {
         LearnedSpells learned = NmsAttachments.learned(player);
         boolean had = learned.cap(id) > 0;
+        NmsAttachments.chosen(player).remove(id);
         learned.unlearn(id);
         NmsAttachments.installed(player).remove(id);
         return had;
@@ -501,6 +529,7 @@ public final class NmsServerHandler {
     public static int unlearnAllSpells(ServerPlayer player) {
         LearnedSpells learned = NmsAttachments.learned(player);
         int count = learned.ids().size();
+        NmsAttachments.chosen(player).clear();
         learned.clear();
         NmsAttachments.installed(player).clear();
         NmsAttachments.task(player).clear();
@@ -529,37 +558,106 @@ public final class NmsServerHandler {
 
         InstalledSpells installed = NmsAttachments.installed(player);
         boolean already = installed.find(id).isPresent();
-        int max = NmsGameRules.maxInstalled(player.level());
-        if (!InstallRules.fitsInstallCap(max, installed.entries().size(), already)) {
-            refuse(player, Component.translatable("message.nomorespellbooks.install_cap", max));
-            return;
-        }
+        Integer chosen = NmsAttachments.chosen(player).get(id);
+        int level = InstallRules.installLevel(chosen != null ? chosen : requested,
+            IronsSpellsBridge.spellMin(spell), IronsSpellsBridge.spellMax(spell), learned.cap(id));
 
         int ticks = already ? 0 : installTicks(player);
         if (ticks > 0) {
-            int level = InstallRules.clampLevel(requested, IronsSpellsBridge.spellMin(spell),
-                IronsSpellsBridge.spellMax(spell), learned.cap(id));
+            int cost = SpellCostsReload.active().costAt(id, level);
+            int used = slotsUsed(player, id);
+            if (!SlotCost.fitsInstall(Config.enableSpellSlots(), slotBudget(player), used, cost)) {
+                refuseSlots(player, cost, used);
+                return;
+            }
             startTask(player, new SpellTask(SpellTask.Kind.INSTALL, id, level, -1, ticks, ticks));
         } else {
-            applyInstall(player, id, requested);
+            applyInstall(player, id, level, false);
         }
     }
 
-    /** Put the spell in the loadout now, re-checking the cap and level bounds. */
-    private static void applyInstall(ServerPlayer player, ResourceLocation id, int requested) {
+    /**
+     * Put the spell in the loadout now (or change an installed spell's level), re-checking the level
+     * bounds and the slot budget. Returns false when nothing changed.
+     *
+     * @param finishing a timed install is completing, so a slot refusal reads as a cancellation
+     */
+    private static boolean applyInstall(ServerPlayer player, ResourceLocation id, int requested, boolean finishing) {
         AbstractSpell spell = IronsSpellsBridge.spell(id);
-        if (spell == null) return;
+        if (spell == null) return false;
         LearnedSpells learned = NmsAttachments.learned(player);
         int cap = learned.cap(id);
-        if (!InstallRules.canInstall(cap)) return;
+        if (!InstallRules.canInstall(cap)) return false;
         InstalledSpells installed = NmsAttachments.installed(player);
-        boolean already = installed.find(id).isPresent();
-        int max = NmsGameRules.maxInstalled(player.level());
-        if (!InstallRules.fitsInstallCap(max, installed.entries().size(), already)) return;
         int level = InstallRules.clampLevel(requested, IronsSpellsBridge.spellMin(spell),
             IronsSpellsBridge.spellMax(spell), cap);
+
+        SpellCosts costs = SpellCostsReload.active();
+        int newCost = costs.costAt(id, level);
+        int budget = slotBudget(player);
+        boolean enabled = Config.enableSpellSlots();
+        var current = installed.find(id);
+        boolean fits;
+        int used;
+        if (current.isPresent()) {
+            used = slotsUsed(player, null);
+            fits = SlotCost.fitsLevelChange(enabled, budget, used, costs.costAt(id, current.get().level()), newCost);
+        } else {
+            used = slotsUsed(player, id);
+            fits = SlotCost.fitsInstall(enabled, budget, used, newCost);
+        }
+        if (!fits) {
+            if (finishing) {
+                refuse(player, Component.translatable("message.nomorespellbooks.install_cancelled_slots",
+                    spellName(player, id)));
+            } else {
+                refuseSlots(player, newCost, used);
+            }
+            return false;
+        }
+
         installed.put(id, level);
         syncTo(player);
+        return true;
+    }
+
+    // ---- slots and the teaching lock --------------------------------------
+
+    /**
+     * Slots the player's loadout takes, plus a timed install still running, leaving out
+     * {@code exclude} (the spell being installed or re-levelled), or nothing when null.
+     */
+    static int slotsUsed(ServerPlayer player, @Nullable ResourceLocation exclude) {
+        SpellCosts costs = SpellCostsReload.active();
+        int used = 0;
+        for (InstalledEntry e : NmsAttachments.installed(player).entries())
+            if (!e.spellId().equals(exclude)) used += costs.costAt(e.spellId(), e.level());
+        SpellTask t = NmsAttachments.task(player).get();
+        if (t != null && t.kind() == SpellTask.Kind.INSTALL && !t.spellId().equals(exclude))
+            used += costs.costAt(t.spellId(), t.level());
+        return used;
+    }
+
+    /** The player's slot budget from the {@code spell_slots} attribute (only used while slots are enabled). */
+    static int slotBudget(ServerPlayer player) {
+        return SlotCost.budget(player.getAttributeValue(NmsAttributes.SPELL_SLOTS.get()));
+    }
+
+    private static void refuseSlots(ServerPlayer player, int needed, int used) {
+        refuse(player, Component.translatable("message.nomorespellbooks.slots_full",
+            needed, Math.max(0, slotBudget(player) - used)));
+    }
+
+    /** Whether a teaching session currently blocks this player's codex actions. */
+    static boolean codexLocked(ServerPlayer player) {
+        SpellTask t = NmsAttachments.task(player).get();
+        return t != null && t.isSession() && NmsGameRules.teachLocksCodex(player.level());
+    }
+
+    private static boolean refuseIfLocked(ServerPlayer player) {
+        if (!codexLocked(player)) return false;
+        refuse(player, Component.translatable("message.nomorespellbooks.teach_session_locked"));
+        return true;
     }
 
     // ---- helpers ---------------------------------------------------------
@@ -607,6 +705,7 @@ public final class NmsServerHandler {
         InstalledSpells in = NmsAttachments.installed(player);
         NmsNetwork.toPlayer(player, new NmsPayloads.SyncLearned(l.view()));
         NmsNetwork.toPlayer(player, new NmsPayloads.SyncInstalled(in.entries()));
+        NmsNetwork.toPlayer(player, new NmsPayloads.SyncChosenLevels(NmsAttachments.chosen(player).view()));
         NmsNetwork.toPlayer(player, new NmsPayloads.SyncTask(NmsAttachments.task(player).get()));
         // The installed loadout reaches Iron's via SpellSelectionHandler (SpellSelectionEvent); no
         // physical spellbook is equipped, so nothing else to do here.

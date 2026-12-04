@@ -1,5 +1,7 @@
 package com.nms.nomorespellbooks.network;
 
+import com.nms.nomorespellbooks.Config;
+import com.nms.nomorespellbooks.data.SpellCostsReload;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
 import com.nms.nomorespellbooks.world.NmsGameRules;
 import net.minecraft.server.MinecraftServer;
@@ -22,10 +24,13 @@ public final class NmsSettings {
             NmsGameRules.learnTimePerLevel(level),
             NmsGameRules.installTakesTime(level),
             NmsGameRules.installTimeTicks(level),
-            NmsGameRules.maxInstalled(level),
             SpellTimesReload.active().view(),
             NmsGameRules.teachEnabled(level),
-            NmsGameRules.teachRange(level)));
+            NmsGameRules.teachRange(level),
+            NmsGameRules.teachLocksCodex(level),
+            Config.enableSpellSlots(),
+            SpellCostsReload.active().view(),
+            Config.allowUnlearn()));
     }
 
     public static void sendToAll(MinecraftServer server) {

@@ -43,9 +43,28 @@ public final class NmsAttachments {
             .copyOnDeath()
             .build());
 
+    /** The level picked per spell; kept on uninstall, dropped on unlearn. */
+    public static final Supplier<AttachmentType<ChosenLevels>> CHOSEN =
+        TYPES.register("chosen_levels", () -> AttachmentType
+            .<ChosenLevels>builder((Supplier<ChosenLevels>) ChosenLevels::new)
+            .serialize(ChosenLevels.CODEC)
+            .copyOnDeath()
+            .build());
+
+    /** Whether {@code defaultSpellSlots} was already applied to this player's attribute base. */
+    public static final Supplier<AttachmentType<Boolean>> SLOTS_INIT =
+        TYPES.register("spell_slots_initialized", () -> AttachmentType
+            .builder(() -> Boolean.FALSE)
+            .serialize(com.mojang.serialization.Codec.BOOL)
+            .copyOnDeath()
+            .build());
+
     public static LearnedSpells learned(Player p) { return p.getData(LEARNED.get()); }
     public static InstalledSpells installed(Player p) { return p.getData(INSTALLED.get()); }
     public static UnpaidLevels unpaid(Player p) { return p.getData(UNPAID.get()); }
+    public static ChosenLevels chosen(Player p) { return p.getData(CHOSEN.get()); }
+    public static boolean slotsInitialized(Player p) { return p.getData(SLOTS_INIT.get()); }
+    public static void markSlotsInitialized(Player p) { p.setData(SLOTS_INIT.get(), Boolean.TRUE); }
 
     /**
      * The player's in-progress learn/install task, when the world's game rules make those take time.

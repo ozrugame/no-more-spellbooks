@@ -94,8 +94,13 @@ public final class IronsSpellsBridge {
 
         // Level X (Rarity)
         try {
-            lines.add(io.redspace.ironsspellbooks.util.TooltipsUtils
-                .getLevelComponenet(new SpellData(spell, lvl), player));
+            // getLevelComponenet is only the (affinity-coloured) number; Iron's wraps it the same way.
+            lines.add(net.minecraft.network.chat.Component.translatable("tooltip.irons_spellbooks.level",
+                    io.redspace.ironsspellbooks.util.TooltipsUtils.getLevelComponenet(new SpellData(spell, lvl), player))
+                .append(" ")
+                .append(net.minecraft.network.chat.Component.translatable("tooltip.irons_spellbooks.rarity",
+                    spell.getRarity(lvl).getDisplayName()))
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
         } catch (Throwable t) {
             net.minecraft.network.chat.MutableComponent c =
                 net.minecraft.network.chat.Component.translatable("tooltip.irons_spellbooks.level", lvl);

@@ -144,6 +144,10 @@ public final class NmsCommands {
     private static int doUnlearn(CommandContext<CommandSourceStack> ctx, boolean self,
                                  ResourceLocation spellId) throws CommandSyntaxException {
         CommandSourceStack src = ctx.getSource();
+        if (!com.nms.nomorespellbooks.Config.allowUnlearn() && !src.hasPermission(OP_LEVEL)) {
+            src.sendFailure(Component.translatable("message.nomorespellbooks.unlearn_disabled"));
+            return 0;
+        }
         Collection<ServerPlayer> targets = resolveTargets(ctx, self);
         if (targets == null) return 0;
 
