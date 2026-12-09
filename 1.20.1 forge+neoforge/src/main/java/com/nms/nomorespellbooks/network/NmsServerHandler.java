@@ -773,13 +773,15 @@ public final class NmsServerHandler {
 
     /** Preset edits are refused under the teaching lock and while a swap runs (it refers to an index). */
     private static boolean refusePresetEdit(ServerPlayer player) {
-        if (refuseIfLocked(player)) return true;
+        boolean refused = refuseIfLocked(player);
         SpellTask t = NmsAttachments.task(player).get();
-        if (t != null && t.isSwap()) {
+        if (!refused && t != null && t.isSwap()) {
             refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_swap_running"));
-            return true;
+            refused = true;
         }
-        return false;
+        // The client already applied a reorder/delete to its own copy; send the real list back.
+        if (refused) syncTo(player);
+        return refused;
     }
 
     /** How a running task is named in messages: the spell, or the preset being swapped to. */

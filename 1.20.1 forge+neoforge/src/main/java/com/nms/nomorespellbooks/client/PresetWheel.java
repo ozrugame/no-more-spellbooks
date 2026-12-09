@@ -7,15 +7,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
 /**
  * Quick swap wheel: a HUD overlay shown while the quick swap key is held. The mouse is released so
  * the player can point at a preset while still walking (no screen is opened, so movement keys keep
- * working); releasing the key swaps to the preset under the pointer.
+ * working); releasing the key, or clicking, swaps to the preset under the pointer.
  */
 public final class PresetWheel {
     private PresetWheel() {}
@@ -24,6 +27,8 @@ public final class PresetWheel {
     private static final int DEAD_ZONE = 20;
 
     private static boolean open;
+    /** Fired by a click while the key is still held: stay shut until the key is let go. */
+    private static boolean waitForRelease;
 
     public static void registerOverlay(RegisterGuiOverlaysEvent e) {
         e.registerAboveAll("preset_wheel", PresetWheel::render);
@@ -33,6 +38,10 @@ public final class PresetWheel {
     public static void tick(Minecraft mc) {
         while (NmsClient.QUICK_SWAP.consumeClick()) { /* held state is what matters */ }
         boolean held = NmsClient.QUICK_SWAP.isDown();
+        if (waitForRelease) {
+            if (!held) waitForRelease = false;
+            return;
+        }
         if (!open) {
             if (held && mc.screen == null && mc.player != null && mc.player.isAlive() && mc.isWindowActive()) {
                 open = true;
@@ -45,12 +54,31 @@ public final class PresetWheel {
             open = false;
             return;
         }
-        if (!held) {
-            int slice = sliceUnderPointer(mc);
-            open = false;
-            mc.mouseHandler.grabMouse();
-            if (slice >= 0) NmsNetwork.toServer(new NmsPayloads.SwapPreset(slice));
-        }
+        if (!held) fire(mc);
+    }
+
+    /**
+     * A click while the wheel is open picks the preset under the pointer. Left alone, vanilla would
+     * use the click to grab the mouse, leaving the wheel up with the pointer stuck in the centre.
+     */
+    public static void onMouseButton(InputEvent.MouseButton.Pre e) {
+        if (!open || e.getAction() != GLFW.GLFW_PRESS) return;
+        e.setCanceled(true);
+        fire(Minecraft.getInstance());
+        waitForRelease = true;
+    }
+
+    /** Leaving a world closes the wheel. */
+    public static void reset() {
+        open = false;
+        waitForRelease = false;
+    }
+
+    private static void fire(Minecraft mc) {
+        int slice = sliceUnderPointer(mc);
+        open = false;
+        mc.mouseHandler.grabMouse();
+        if (slice >= 0) NmsNetwork.toServer(new NmsPayloads.SwapPreset(slice));
     }
 
     public static boolean isOpen() { return open; }

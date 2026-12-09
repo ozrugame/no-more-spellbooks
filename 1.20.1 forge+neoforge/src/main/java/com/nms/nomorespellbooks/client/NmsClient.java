@@ -88,6 +88,12 @@ public final class NmsClient {
         @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
             NmsClientData.clearOffer();
+            PresetWheel.reset();
+        }
+
+        @SubscribeEvent
+        public static void onMouseButton(net.minecraftforge.client.event.InputEvent.MouseButton.Pre e) {
+            PresetWheel.onMouseButton(e);
         }
     }
 }
