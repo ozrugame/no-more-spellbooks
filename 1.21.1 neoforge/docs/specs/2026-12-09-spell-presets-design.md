@@ -16,8 +16,8 @@ in the middle of a fight. Today there is one loadout, rebuilt spell by spell.
   the spell wheel order). Each player has an ordered **list of up to 8** presets, each with a name.
   The player can **reorder** the list; the quick swap wheel shows presets in list order. Deleting a
   preset closes the gap; "Save current as new" adds to the end.
-- **Swap in the codex:** the Installed tab gets a preset bar — pick a preset and press Swap. The
-  whole installed loadout is replaced by the preset.
+- **Swap in the codex:** the Installed tab gets a preset button that opens a small list of presets;
+  clicking a name replaces the whole installed loadout with that preset at once.
 - **Quick swap wheel:** an optional key binding (`Quick swap preset`, **unbound by default**, set in
   Minecraft's Controls screen). Holding it shows a radial wheel of preset names over the game, like
   Iron's spell wheel; the player can keep moving with WASD, points the mouse at a name, and releasing
@@ -75,22 +75,37 @@ A new per-player store, saved and kept on death: an ordered list of up to 8 pres
 
 ## Screens
 
-### Installed tab preset bar
+### Installed tab preset bar and quick list
 
 ```
 [Installed] [Learned] [Learn] [Teach]
-Preset: [◀ Fire ▶]   [Swap]  [Presets…]
+[Preset: Fire ▾]                 [Presets…]
 Slots 4 / 10
  ▣ ▣ ▣ ▣
+        ┌─────────────────┐
+        │ ▲▼  Fire      ← │   ← the last preset swapped to
+        │ ▲▼  Heal        │
+        │ ▲▼  Dungeon     │
+        │ ▲▼  PvP         │
+        └─────────────────┘
 ```
 
-- `◀`/`▶` cycle the saved presets; Swap applies the one shown (greyed when it would be refused, with
-  the reason on hover). With no presets the bar reads "No presets — Presets… to save one".
-- `Presets…` opens a popup (themed like the other popups): the list of presets with the loadout of
-  each (icons), and **Save current as new**, **Overwrite with current**, **Rename**, **Delete**, and
-  move **up/down** to reorder.
+- The bar has one selector button, `Preset: <name> ▾` (the last preset swapped to, or "Presets"
+  when none has been used yet), and `Presets…`.
+- Pressing the selector opens a **small window** anchored under it: the list of presets in order.
+  **Clicking a name swaps to that preset at once** and closes the window — there is no separate
+  Swap button. A name that would be refused right now (slots, task running, teaching lock, nothing
+  to apply) is greyed, with the reason on hover. `▲`/`▼` in front of each name move it up or down;
+  this order is the quick swap wheel's order. The last preset swapped to is marked `←`. Clicking
+  outside the window or Escape closes it.
+- `Presets…` opens the management popup (themed like the other popups): **Save current as new**,
+  **Overwrite with current**, **Rename**, **Delete**, with each preset's loadout shown as icons.
   Naming uses a text box; the default name is "Preset N".
-- In the book style the same bar sits under the tabs, drawn in ink.
+- With no presets the selector reads "No presets" and the window says to use `Presets…` to save one.
+- In the book style the same bar sits under the tabs, drawn in ink, and the window uses the
+  parchment theme.
+- The "last preset swapped to" is stored with the presets (it follows the preset through reorders
+  and renames, and is cleared when that preset is deleted).
 
 ### Quick swap wheel (HUD overlay)
 
