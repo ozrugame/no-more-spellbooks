@@ -42,6 +42,8 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
     private int armedOverwrite = -1;
     /** Index whose name is in the box being edited (its Rename reads Apply), or -1. */
     private int renaming = -1;
+    /** Focus the name box once the click that started a rename is done (the click focuses its button). */
+    private boolean focusNameBox;
 
     public PresetsScreen(Screen codex, CodexController controller) {
         super(Component.translatable("label.nomorespellbooks.presets"));
@@ -105,8 +107,8 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
                     // renaming it to the box's "Preset N" placeholder.
                     renaming = index;
                     nameValue = presets.get(index).name();
+                    focusNameBox = true;
                     this.rebuildWidgets();
-                    this.setFocused(nameBox);
                 }
             });
             rename.active = !busy;
@@ -147,6 +149,16 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
     }
 
     private int width(String key) { return this.font.width(Component.translatable(key)); }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        if (focusNameBox) {
+            focusNameBox = false;
+            this.setFocused(nameBox);
+        }
+        return handled;
+    }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
