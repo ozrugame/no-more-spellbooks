@@ -49,4 +49,17 @@ public final class PresetRules {
         Collections.swap(out, index, target);
         return out;
     }
+
+    /**
+     * Which of {@code count} wheel slices the pointer is in, from its offset to the wheel centre
+     * (screen y grows downwards): clockwise from the top, each slice centred on its label; -1 inside
+     * the dead zone or with no slices.
+     */
+    public static int sliceAt(double dx, double dy, int count, double deadZone) {
+        if (count <= 0 || dx * dx + dy * dy < deadZone * deadZone) return -1;
+        double angle = Math.atan2(dx, -dy);
+        if (angle < 0) angle += Math.PI * 2;
+        double width = Math.PI * 2 / count;
+        return (int) Math.floor(((angle + width / 2) % (Math.PI * 2)) / width);
+    }
 }

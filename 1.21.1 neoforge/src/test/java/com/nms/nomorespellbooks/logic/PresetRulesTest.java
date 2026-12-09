@@ -53,4 +53,19 @@ class PresetRulesTest {
         assertEquals(List.of("a", "b", "c"), PresetRules.move(List.of("a", "b", "c"), 2, 1));
         assertEquals(List.of("a", "b", "c"), PresetRules.move(List.of("a", "b", "c"), 5, -1));
     }
+
+    @Test
+    void wheelSlicesRunClockwiseFromTheTop() {
+        assertEquals(0, PresetRules.sliceAt(0, -50, 4, 20));   // up
+        assertEquals(1, PresetRules.sliceAt(50, 0, 4, 20));    // right
+        assertEquals(2, PresetRules.sliceAt(0, 50, 4, 20));    // down
+        assertEquals(3, PresetRules.sliceAt(-50, 0, 4, 20));   // left
+        assertEquals(0, PresetRules.sliceAt(-10, -50, 4, 20)); // just left of up still the top slice
+    }
+
+    @Test
+    void wheelCentreAndEmptyWheelSelectNothing() {
+        assertEquals(-1, PresetRules.sliceAt(5, 5, 4, 20));
+        assertEquals(-1, PresetRules.sliceAt(0, -50, 0, 20));
+    }
 }

@@ -22,7 +22,17 @@ public final class NmsClient {
         InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, // default unbound
         "key.categories.nomorespellbooks");
 
-    public static void registerKeys(RegisterKeyMappingsEvent e) { e.register(OPEN_CODEX); }
+    /** Hold to open the preset wheel; unbound until the player sets it in Controls. */
+    public static final KeyMapping QUICK_SWAP = new KeyMapping(
+        "key.nomorespellbooks.quick_swap",
+        KeyConflictContext.IN_GAME,
+        InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, // default unbound
+        "key.categories.nomorespellbooks");
+
+    public static void registerKeys(RegisterKeyMappingsEvent e) {
+        e.register(OPEN_CODEX);
+        e.register(QUICK_SWAP);
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post e) {
@@ -31,6 +41,7 @@ public final class NmsClient {
         while (OPEN_CODEX.consumeClick()) {
             mc.setScreen(openCodex());
         }
+        PresetWheel.tick(mc);
         // Progress is animated locally; the codex reads the countdown live while rendering, so this
         // deliberately does not mark the client data dirty.
         com.nms.nomorespellbooks.client.NmsClientData.tickTask();

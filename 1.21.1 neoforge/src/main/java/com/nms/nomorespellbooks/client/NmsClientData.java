@@ -71,8 +71,20 @@ public final class NmsClientData {
             // spell shows in the wheel immediately. Same as the 1.20.1 build — previously the
             // virtual-book curio equip triggered this rebuild for free; without the curio slot we
             // must trigger it ourselves. Runs only on the client (clientbound packet handler).
-            try { io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager(); }
-            catch (Throwable ignored) {}
+            try {
+                // After a preset swap, keep Iron's selected position (or the new loadout's last spell)
+                // instead of whatever spell happened to sit at that index before.
+                int previous = p.presetSwap()
+                    ? io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager().getGlobalSelectionIndex()
+                    : -1;
+                io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager();
+                if (p.presetSwap()) {
+                    var manager = io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager();
+                    int size = manager.getAllSpells().size();
+                    if (size > 0) manager.makeSelection(
+                        com.nms.nomorespellbooks.logic.PresetRules.selectionAfterSwap(previous, size));
+                }
+            } catch (Throwable ignored) {}
         });
     }
 

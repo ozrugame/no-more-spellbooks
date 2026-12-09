@@ -65,6 +65,7 @@
   "gamerule.nmsPresetSwapTakesTime": "Preset swaps take time",
   "gamerule.nmsPresetSwapTakesTime.description": "When on (and spell installs take time), swapping to a preset takes the install time of each spell it adds. Off: preset swaps are always instant.",
   "key.nomorespellbooks.quick_swap": "Quick swap preset",
+  "label.nomorespellbooks.presets_none_saved": "No presets saved — use Presets… in the codex",
   "message.nomorespellbooks.teach_disabled": "Teaching spells is disabled in this world.",
   "message.nomorespellbooks.unlearn_disabled": "Unlearning spells is disabled on this server.",
   "message.nomorespellbooks.teach_no_target": "That player is not here.",
