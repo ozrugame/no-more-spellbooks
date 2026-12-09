@@ -98,7 +98,6 @@ public final class NmsNetwork {
 
         CHANNEL.messageBuilder(NmsPayloads.SyncInstalled.class, 6, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((m, buf) -> {
-                buf.writeVarInt(m.entries().size());
                 writeEntries(buf, m.entries());
                 buf.writeBoolean(m.presetSwap());
             })
