@@ -2,6 +2,7 @@ package com.nms.nomorespellbooks.network;
 
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellCosts;
+import com.nms.nomorespellbooks.data.SpellPresets;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import net.minecraft.resources.ResourceLocation;
@@ -25,7 +26,10 @@ public final class NmsPayloads {
     public record UnlearnSpell(ResourceLocation spellId) {}
     public record ReorderInstalled(List<ResourceLocation> order) {}
     public record SyncLearned(Map<ResourceLocation, Integer> levels) {}
-    public record SyncInstalled(List<InstalledEntry> entries) {}
+    /** @param presetSwap the loadout was just replaced by a preset swap (the client then fixes Iron's selection) */
+    public record SyncInstalled(List<InstalledEntry> entries, boolean presetSwap) {
+        public SyncInstalled(List<InstalledEntry> entries) { this(entries, false); }
+    }
 
     /** Abandon the in-progress learn/install task, forfeiting the elapsed research. */
     public record CancelTask() {}
@@ -43,7 +47,8 @@ public final class NmsPayloads {
                                boolean teachEnabled, int teachRange, boolean teachLocksCodex,
                                boolean slotsEnabled, boolean unlearnEnabled,
                                Map<ResourceLocation, SpellTimes.Entry> times,
-                               Map<ResourceLocation, SpellCosts.Entry> costs) {}
+                               Map<ResourceLocation, SpellCosts.Entry> costs,
+                               boolean presetSwapTakesTime) {}
 
     /** Client → server: remember {@code level} as the chosen level for a learned spell. */
     public record SetChosenLevel(ResourceLocation spellId, int level) {}
@@ -60,4 +65,19 @@ public final class NmsPayloads {
 
     /** Learner → server: the answer to the pending offer. */
     public record TeachAnswer(boolean accept) {}
+
+    /** Client → server: save the current loadout as a preset; {@code index} -1 adds a new one. */
+    public record SavePreset(int index, String name) {}
+
+    public record RenamePreset(int index, String name) {}
+
+    public record DeletePreset(int index) {}
+
+    /** Client → server: move a preset up ({@code delta} -1) or down (+1). */
+    public record MovePreset(int index, int delta) {}
+
+    public record SwapPreset(int index) {}
+
+    /** Server → client: the player's presets and which was swapped to last (-1 none). */
+    public record SyncPresets(List<SpellPresets.Preset> presets, int active) {}
 }

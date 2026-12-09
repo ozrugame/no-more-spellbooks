@@ -29,6 +29,8 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
     private static final int COVER = 6;          // leather border thickness
     private static final int PAGE_MARGIN = 10;   // parchment inset from cover
     private static final int LINE_H = 12;
+    /** Height of the Installed tab's preset bar (selector, Presets…, swap progress). */
+    private static final int BAR_H = 16;
     private static final long FOOTER_MS = 3000;
     private static final long ARROW_HOLD_MS = 500;
 
@@ -108,9 +110,47 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         search.setResponder(s -> { searchValue = s; rebuildRows(); grid.page(0); });
         addRenderableWidget(search);
 
+        if (controller.tab() == Tab.INSTALLED) addPresetBar();
+
         layoutGrid();
         rebuildRows();
     }
+
+    /** Selector (opens the quick list), Presets… (manager), and Cancel while a swap runs. */
+    private void addPresetBar() {
+        int bx = contentX, by = colTop, bh = BAR_H - 3;
+        var presets = CodexController.presets();
+        int active = CodexController.activePreset();
+        Component label = presets.isEmpty()
+            ? Component.translatable("label.nomorespellbooks.presets_none")
+            : Component.translatable("label.nomorespellbooks.preset_selector",
+                active >= 0 && active < presets.size() ? presets.get(active).name()
+                    : "—");
+        int selW = this.font.width(label) + 12;
+        addRenderableWidget(new BookButton(bx, by, selW, bh, label, () -> {
+            if (this.minecraft != null)
+                this.minecraft.setScreen(new PresetListPopup(this, controller, bx, by + bh + 1));
+        }));
+        Component manage = Component.translatable("label.nomorespellbooks.presets_manage");
+        int manW = this.font.width(manage) + 10;
+        addRenderableWidget(new BookButton(contentX + contentW - manW, by, manW, bh, manage, () -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new PresetsScreen(this, controller));
+        }));
+        var task = com.nms.nomorespellbooks.client.NmsClientData.task;
+        if (task != null && task.isSwap()) {
+            Component cancel = net.minecraft.network.chat.CommonComponents.GUI_CANCEL;
+            int cw = this.font.width(cancel) + 10;
+            addRenderableWidget(new BookButton(contentX + contentW - manW - 4 - cw, by, cw, bh, cancel, controller::cancelTask));
+            swapBarX = bx + selW + 6;
+            swapBarRight = contentX + contentW - manW - 4 - cw - 6;
+        } else {
+            swapBarX = swapBarRight = 0;
+        }
+    }
+
+    private int swapBarX, swapBarRight;
+
+    private int barH() { return controller.tab() == Tab.INSTALLED ? BAR_H : 0; }
 
     /** Centre the ink tabs across the top of the book. */
     private void layoutTabs() {
@@ -129,15 +169,15 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
     private boolean showSlotLine() { return controller.tab() == Tab.INSTALLED && CodexController.slotsEnabled(); }
 
     private void layoutGrid() {
-        int lineH = showSlotLine() ? LINE_H : 0;
-        grid.setArea(contentX, colTop + lineH, contentW, arrowY() - 2 - colTop - lineH);
+        int top = barH() + (showSlotLine() ? LINE_H : 0);
+        grid.setArea(contentX, colTop + top, contentW, arrowY() - 2 - colTop - top);
     }
 
     private void switchTab(Tab t) {
         controller.tab(t);
         grid.resetPosition();
-        layoutGrid();
-        rebuildRows();
+        // The preset bar's buttons exist only on the Installed tab.
+        this.rebuildWidgets();
     }
 
     private void turnPage(int delta) { grid.page(grid.page() + delta); }
@@ -190,7 +230,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         if (showSlotLine()) {
             int used = CodexController.slotsUsed(null), budget = CodexController.slotBudget();
             String line = Component.translatable("label.nomorespellbooks.slots", used, budget).getString();
-            g.drawString(this.font, line, contentX + 2, colTop + 2,
+            g.drawString(this.font, line, contentX + 2, colTop + 2 + barH(),
                 used > budget ? GridStyle.BOOK.warning() : BookPalette.INK_SECOND, false);
         }
 
@@ -207,9 +247,22 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
                 top + BOOK_H - 13, BookPalette.INK_SECOND, false);
         }
 
+        renderSwapProgress(g);
         for (var w : this.renderables) w.render(g, mx, my, pt);
         grid.render(g, this.font, mx, my);
         grid.renderTooltip(g, this.font, mx, my);
+    }
+
+    /** Thin ink bar and time left for a running preset swap, between the selector and Cancel. */
+    private void renderSwapProgress(GuiGraphics g) {
+        var task = com.nms.nomorespellbooks.client.NmsClientData.task;
+        if (task == null || !task.isSwap() || swapBarRight - swapBarX < 30) return;
+        String left = CodexController.formatTicks(task.ticksLeft());
+        int barRight = swapBarRight - this.font.width(left) - 4;
+        int y = colTop + (BAR_H - 3) / 2 - 2;
+        g.fill(swapBarX, y, barRight, y + 4, BookPalette.INK_DISABLED);
+        g.fill(swapBarX, y, swapBarX + (int) ((barRight - swapBarX) * task.progress()), y + 4, BookPalette.INK);
+        g.drawString(this.font, left, barRight + 4, y - 2, BookPalette.INK_SECOND, false);
     }
 
     /** While dragging, resting on a page arrow for half a second turns the page. */

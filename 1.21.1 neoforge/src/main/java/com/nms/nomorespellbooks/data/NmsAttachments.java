@@ -59,7 +59,16 @@ public final class NmsAttachments {
             .copyOnDeath()
             .build());
 
+    /** Saved loadout presets and which one was swapped to last. */
+    public static final Supplier<AttachmentType<SpellPresets>> PRESETS =
+        TYPES.register("spell_presets", () -> AttachmentType
+            .<SpellPresets>builder((Supplier<SpellPresets>) SpellPresets::new)
+            .serialize(SpellPresets.CODEC)
+            .copyOnDeath()
+            .build());
+
     public static LearnedSpells learned(Player p) { return p.getData(LEARNED.get()); }
+    public static SpellPresets presets(Player p) { return p.getData(PRESETS.get()); }
     public static InstalledSpells installed(Player p) { return p.getData(INSTALLED.get()); }
     public static UnpaidLevels unpaid(Player p) { return p.getData(UNPAID.get()); }
     public static ChosenLevels chosen(Player p) { return p.getData(CHOSEN.get()); }

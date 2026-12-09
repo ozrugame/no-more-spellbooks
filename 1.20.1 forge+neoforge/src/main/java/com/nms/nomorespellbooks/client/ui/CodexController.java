@@ -340,10 +340,58 @@ public final class CodexController {
     }
 
     private static Component busyMessage(SpellTask running) {
+        if (running.isSwap()) {
+            String name = running.slot() >= 0 && running.slot() < presets().size()
+                ? presets().get(running.slot()).name() : "preset";
+            return Component.translatable("message.nomorespellbooks.task_busy", name);
+        }
         AbstractSpell spell = IronsSpellsBridge.spell(running.spellId());
         return Component.translatable("message.nomorespellbooks.task_busy",
             spell != null ? spell.getDisplayName(Minecraft.getInstance().player) : Component.literal(running.spellId().toString()));
     }
+
+    // ---- presets --------------------------------------------------------
+
+    public static List<com.nms.nomorespellbooks.data.SpellPresets.Preset> presets() { return NmsClientData.PRESETS; }
+
+    public static int activePreset() { return NmsClientData.activePreset; }
+
+    /**
+     * Why swapping to preset {@code index} would be refused right now, or null when it would go
+     * ahead — the same checks the server makes, so the quick list can grey a name in advance.
+     */
+    @Nullable
+    public static Component swapRefusal(int index) {
+        var all = presets();
+        if (index < 0 || index >= all.size()) return Component.empty();
+        if (locked()) return Component.translatable("message.nomorespellbooks.teach_session_locked");
+        SpellTask running = NmsClientData.task;
+        if (running != null) return running.isSwap()
+            ? Component.translatable("message.nomorespellbooks.preset_refused_swap_running")
+            : busyMessage(running);
+        var preset = all.get(index);
+        Player player = Minecraft.getInstance().player;
+        int cost = 0, applied = 0;
+        for (InstalledEntry e : preset.entries()) {
+            AbstractSpell spell = IronsSpellsBridge.spell(e.spellId());
+            int cap = NmsClientData.LEARNED.getOrDefault(e.spellId(), 0);
+            if (spell == null || !InstallRules.canInstall(cap) || IronsSpellsBridge.isLockedFor(spell, player)) continue;
+            int level = InstallRules.clampLevel(e.level(), IronsSpellsBridge.spellMin(spell), IronsSpellsBridge.spellMax(spell), cap);
+            cost += costOf(e.spellId(), level);
+            applied++;
+        }
+        if (applied == 0) return Component.translatable("message.nomorespellbooks.preset_refused_nothing", preset.name());
+        if (!SlotCost.fitsInstall(slotsEnabled(), slotBudget(), 0, cost))
+            return Component.translatable("message.nomorespellbooks.preset_refused_slots", cost, slotBudget());
+        return null;
+    }
+
+    public void swapPreset(int index) { toServer(new NmsPayloads.SwapPreset(index)); }
+    public void movePreset(int index, int delta) { toServer(new NmsPayloads.MovePreset(index, delta)); }
+    /** {@code index} -1 saves the current loadout as a new preset. */
+    public void savePreset(int index, String name) { toServer(new NmsPayloads.SavePreset(index, name)); }
+    public void renamePreset(int index, String name) { toServer(new NmsPayloads.RenamePreset(index, name)); }
+    public void deletePreset(int index) { toServer(new NmsPayloads.DeletePreset(index)); }
 
     // ---- actions --------------------------------------------------------
 

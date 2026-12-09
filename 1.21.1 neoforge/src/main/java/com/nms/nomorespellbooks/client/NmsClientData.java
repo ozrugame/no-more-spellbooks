@@ -33,6 +33,7 @@ public final class NmsClientData {
     public static volatile boolean teachLocksCodex = true;
     public static volatile boolean slotsEnabled = false;
     public static volatile boolean unlearnEnabled = true;
+    public static volatile boolean presetSwapTakesTime = true;
     public static volatile SpellCosts costs = SpellCosts.EMPTY;
     /** The player's chosen level per spell, as last synced. */
     public static final Map<ResourceLocation, Integer> CHOSEN = new HashMap<>();
@@ -70,9 +71,29 @@ public final class NmsClientData {
             // spell shows in the wheel immediately. Same as the 1.20.1 build — previously the
             // virtual-book curio equip triggered this rebuild for free; without the curio slot we
             // must trigger it ourselves. Runs only on the client (clientbound packet handler).
-            try { io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager(); }
-            catch (Throwable ignored) {}
+            try {
+                // After a preset swap, keep Iron's selected position (or the new loadout's last spell)
+                // instead of whatever spell happened to sit at that index before.
+                int previous = p.presetSwap()
+                    ? io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager().getGlobalSelectionIndex()
+                    : -1;
+                io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager();
+                if (p.presetSwap()) {
+                    var manager = io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager();
+                    int size = manager.getAllSpells().size();
+                    if (size > 0) manager.makeSelection(
+                        com.nms.nomorespellbooks.logic.PresetRules.selectionAfterSwap(previous, size));
+                }
+            } catch (Throwable ignored) {}
         });
+    }
+
+    /** The player's presets, as last synced, and which one was swapped to last (-1 none). */
+    public static volatile List<com.nms.nomorespellbooks.data.SpellPresets.Preset> PRESETS = List.of();
+    public static volatile int activePreset = -1;
+
+    public static void onSyncPresets(NmsPayloads.SyncPresets p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> { PRESETS = List.copyOf(p.presets()); activePreset = p.active(); dirty = true; });
     }
 
     public static void onSyncChosen(NmsPayloads.SyncChosenLevels p, IPayloadContext ctx) {
@@ -103,6 +124,7 @@ public final class NmsClientData {
             teachLocksCodex = p.teachLocksCodex();
             slotsEnabled = p.slotsEnabled();
             unlearnEnabled = p.unlearnEnabled();
+            presetSwapTakesTime = p.presetSwapTakesTime();
             costs = new SpellCosts(p.costs());
             times = new SpellTimes(p.times());
             dirty = true;

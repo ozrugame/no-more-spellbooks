@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.6.0
+
+Save loadouts as presets and swap between them — from the codex or, mid-fight, from a quick swap
+wheel.
+
+> A 1.5.x client cannot join a 1.6.0 server.
+
+### Added
+
+**Loadout presets.** Up to 8 named presets per player, each a saved loadout (spells, levels and
+wheel order). On the Installed tab, `Presets…` saves the current loadout as a new preset, overwrites,
+renames or deletes one. The `Preset: … ▾` button opens a small list: click a name to swap the whole
+loadout to it at once, or use ▲/▼ to reorder the list. Names that cannot be swapped to right now are
+greyed, with the reason on hover. Presets are kept on death.
+
+**Quick swap wheel.** A new key, **Quick swap preset** (unbound — set it in Controls). Hold it to
+show a wheel of your presets over the game; you can keep moving while you point at one, and
+releasing the key swaps to it. Releasing in the centre does nothing.
+
+**How a swap works.** Spells you no longer know, or have not unlocked, are skipped (you are told
+which); levels are fitted to what you can install now. With spell slots on, the preset must fit your
+budget. Iron's spell wheel keeps its selected position, or the last spell if the new loadout is
+shorter. Swaps are refused while you are busy with other research and, with
+`nmsSpellTeachLocksCodex` on, during a lesson.
+
+**Swap time.** With `nmsSpellInstallTakesTime` on, a swap takes the install time of each spell it
+adds (spells already installed are free) and can be cancelled; your current loadout stays usable
+until it finishes. New game rule `nmsPresetSwapTakesTime` (default `true`): set it to `false` to make
+swaps instant while single installs still take time.
+
 ## 1.5.1
 
 > **Upgrading:** client and server must both run 1.5.1; a 1.5.0 client cannot join a 1.5.1 server.

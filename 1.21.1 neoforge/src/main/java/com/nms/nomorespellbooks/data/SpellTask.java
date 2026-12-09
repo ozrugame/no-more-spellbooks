@@ -34,7 +34,9 @@ public record SpellTask(Kind kind, ResourceLocation spellId, int level, int slot
     }
 
     public enum Kind implements StringRepresentable {
-        LEARN("learn"), INSTALL("install"), TEACH("teach"), STUDY("study");
+        LEARN("learn"), INSTALL("install"), TEACH("teach"), STUDY("study"),
+        /** Swapping the whole loadout to a preset; {@code slot} is the preset's index. */
+        SWAP("swap");
 
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
 
@@ -90,6 +92,9 @@ public record SpellTask(Kind kind, ResourceLocation spellId, int level, int slot
 
     /** True for the two halves of a teaching session, which are driven as a pair. */
     public boolean isSession() { return kind == Kind.TEACH || kind == Kind.STUDY; }
+
+    /** A preset swap: {@code spellId} is a placeholder, not a spell. */
+    public boolean isSwap() { return kind == Kind.SWAP; }
 
     public SpellTask withTicksLeft(int ticks) {
         return new SpellTask(kind, spellId, level, slot, Math.max(0, ticks), totalTicks, partner);

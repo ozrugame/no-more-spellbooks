@@ -46,15 +46,17 @@ public class NoMoreSpellbooks {
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener(this::onDatapackSync);
         NeoForge.EVENT_BUS.addListener(com.nms.nomorespellbooks.event.SpellTaskHandler::onPlayerTick);
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
+            modBus.addListener(com.nms.nomorespellbooks.client.PresetWheel::registerLayer);
+        }
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent e) {
         // "3" since 1.5.0 changed the settings snapshot and added chosen levels; "2" was 1.4.0's
-        // teaching payloads; "4" when SyncSettings gained unlearnEnabled. An older client is refused at
-        // login rather than failing mid-game.
-        PayloadRegistrar r = e.registrar("4");
+        // teaching payloads; "4" when SyncSettings gained unlearnEnabled; "5" for 1.6.0's loadout
+        // presets. An older client is refused at login rather than failing mid-game.
+        PayloadRegistrar r = e.registrar("5");
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.LearnSpell.CODEC,   com.nms.nomorespellbooks.network.NmsServerHandler::learn);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.InstallSpell.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::install);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.TYPE,     com.nms.nomorespellbooks.network.NmsPayloads.SetLevel.CODEC,     com.nms.nomorespellbooks.network.NmsServerHandler::setLevel);
@@ -70,6 +72,12 @@ public class NoMoreSpellbooks {
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.TYPE,   com.nms.nomorespellbooks.network.NmsPayloads.TeachOffer.CODEC,   com.nms.nomorespellbooks.client.NmsClientData::onTeachOffer);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SetChosenLevel.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SetChosenLevel.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::setChosenLevel);
         r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncChosenLevels.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncChosenLevels.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncChosen);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SavePreset.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SavePreset.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::savePreset);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.RenamePreset.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.RenamePreset.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::renamePreset);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.DeletePreset.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.DeletePreset.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::deletePreset);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.MovePreset.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.MovePreset.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::movePreset);
+        r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.SwapPreset.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SwapPreset.CODEC, com.nms.nomorespellbooks.network.NmsServerHandler::swapPreset);
+        r.playToClient(com.nms.nomorespellbooks.network.NmsPayloads.SyncPresets.TYPE, com.nms.nomorespellbooks.network.NmsPayloads.SyncPresets.CODEC, com.nms.nomorespellbooks.client.NmsClientData::onSyncPresets);
         r.playToServer(com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.TYPE,  com.nms.nomorespellbooks.network.NmsPayloads.TeachAnswer.CODEC,  com.nms.nomorespellbooks.network.NmsServerHandler::teachAnswer);
     }
 
