@@ -125,7 +125,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
             ? Component.translatable("label.nomorespellbooks.presets_none")
             : Component.translatable("label.nomorespellbooks.preset_selector",
                 active >= 0 && active < presets.size() ? presets.get(active).name()
-                    : Component.translatable("label.nomorespellbooks.presets").getString());
+                    : "—");
         int selW = this.font.width(label) + 12;
         addRenderableWidget(new BookButton(bx, by, selW, bh, label, () -> {
             if (this.minecraft != null)

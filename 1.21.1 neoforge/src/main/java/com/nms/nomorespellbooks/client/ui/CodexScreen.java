@@ -121,7 +121,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
             ? Component.translatable("label.nomorespellbooks.presets_none")
             : Component.translatable("label.nomorespellbooks.preset_selector",
                 active >= 0 && active < presets.size() ? presets.get(active).name()
-                    : Component.translatable("label.nomorespellbooks.presets").getString());
+                    : "—");
         int selW = this.font.width(label) + 14;
         PanelButton selector = addRenderableWidget(new PanelButton(bx, by, selW, bh, label, () -> {
             if (this.minecraft != null)
