@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
@@ -28,9 +29,21 @@ public final class NmsClient {
         InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN,
         "key.categories.nomorespellbooks");
 
+    /** Hold to open the preset wheel; unbound until the player sets it in Controls. */
+    public static final KeyMapping QUICK_SWAP = new KeyMapping(
+        "key.nomorespellbooks.quick_swap", KeyConflictContext.IN_GAME,
+        InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, // default unbound
+        "key.categories.nomorespellbooks");
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent e) {
         e.register(OPEN_CODEX);
+        e.register(QUICK_SWAP);
+    }
+
+    @SubscribeEvent
+    public static void registerOverlays(RegisterGuiOverlaysEvent e) {
+        PresetWheel.registerOverlay(e);
     }
 
     @Mod.EventBusSubscriber(modid = NoMoreSpellbooks.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -43,6 +56,7 @@ public final class NmsClient {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
             while (OPEN_CODEX.consumeClick()) mc.setScreen(openCodex());
+            PresetWheel.tick(mc);
             // Progress is animated locally; the codex reads the countdown live while rendering, so this
             // deliberately does not mark the client data dirty.
             NmsClientData.tickTask();
