@@ -76,6 +76,14 @@ public final class NmsClientData {
         });
     }
 
+    /** The player's presets, as last synced, and which one was swapped to last (-1 none). */
+    public static volatile List<com.nms.nomorespellbooks.data.SpellPresets.Preset> PRESETS = List.of();
+    public static volatile int activePreset = -1;
+
+    public static void onSyncPresets(NmsPayloads.SyncPresets p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> { PRESETS = List.copyOf(p.presets()); activePreset = p.active(); dirty = true; });
+    }
+
     public static void onSyncChosen(NmsPayloads.SyncChosenLevels p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> { CHOSEN.clear(); CHOSEN.putAll(p.levels()); dirty = true; });
     }

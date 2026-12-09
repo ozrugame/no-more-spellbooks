@@ -3,6 +3,7 @@ package com.nms.nomorespellbooks.network;
 import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellCosts;
+import com.nms.nomorespellbooks.data.SpellPresets;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import net.minecraft.core.UUIDUtil;
@@ -74,10 +75,14 @@ public final class NmsPayloads {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    public record SyncInstalled(List<InstalledEntry> entries) implements CustomPacketPayload {
+    /** @param presetSwap the loadout was just replaced by a preset swap (the client then fixes Iron's selection) */
+    public record SyncInstalled(List<InstalledEntry> entries, boolean presetSwap) implements CustomPacketPayload {
+        public SyncInstalled(List<InstalledEntry> entries) { this(entries, false); }
         public static final Type<SyncInstalled> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_installed"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncInstalled> CODEC = StreamCodec.composite(
-            InstalledEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), SyncInstalled::entries, SyncInstalled::new);
+            InstalledEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), SyncInstalled::entries,
+            ByteBufCodecs.BOOL, SyncInstalled::presetSwap,
+            SyncInstalled::new);
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
@@ -145,6 +150,55 @@ public final class NmsPayloads {
                 buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
                 buf.readBoolean(), COSTS.decode(buf), buf.readBoolean(), buf.readBoolean()));
 
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Client → server: save the current loadout as a preset; {@code index} -1 adds a new one. */
+    public record SavePreset(int index, String name) implements CustomPacketPayload {
+        public static final Type<SavePreset> TYPE = new Type<>(NoMoreSpellbooks.loc("save_preset"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SavePreset> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.map(i -> i - 1, i -> i + 1), SavePreset::index,
+            ByteBufCodecs.stringUtf8(64), SavePreset::name, SavePreset::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record RenamePreset(int index, String name) implements CustomPacketPayload {
+        public static final Type<RenamePreset> TYPE = new Type<>(NoMoreSpellbooks.loc("rename_preset"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RenamePreset> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, RenamePreset::index,
+            ByteBufCodecs.stringUtf8(64), RenamePreset::name, RenamePreset::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record DeletePreset(int index) implements CustomPacketPayload {
+        public static final Type<DeletePreset> TYPE = new Type<>(NoMoreSpellbooks.loc("delete_preset"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, DeletePreset> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, DeletePreset::index, DeletePreset::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Client → server: move a preset up ({@code delta} -1) or down (+1). */
+    public record MovePreset(int index, int delta) implements CustomPacketPayload {
+        public static final Type<MovePreset> TYPE = new Type<>(NoMoreSpellbooks.loc("move_preset"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, MovePreset> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, MovePreset::index,
+            ByteBufCodecs.INT, MovePreset::delta, MovePreset::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record SwapPreset(int index) implements CustomPacketPayload {
+        public static final Type<SwapPreset> TYPE = new Type<>(NoMoreSpellbooks.loc("swap_preset"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SwapPreset> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, SwapPreset::index, SwapPreset::new);
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /** Server → client: the player's presets and which was swapped to last (-1 none). */
+    public record SyncPresets(List<SpellPresets.Preset> presets, int active) implements CustomPacketPayload {
+        public static final Type<SyncPresets> TYPE = new Type<>(NoMoreSpellbooks.loc("sync_presets"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncPresets> CODEC = StreamCodec.composite(
+            SpellPresets.Preset.STREAM_CODEC.apply(ByteBufCodecs.list()), SyncPresets::presets,
+            ByteBufCodecs.INT, SyncPresets::active, SyncPresets::new);
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 

@@ -1,14 +1,17 @@
 package com.nms.nomorespellbooks.network;
 
 import com.nms.nomorespellbooks.Config;
+import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.bridge.IronsSpellsBridge;
 import com.nms.nomorespellbooks.data.ActiveTask;
+import com.nms.nomorespellbooks.data.ChosenLevels;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.InstalledSpells;
 import com.nms.nomorespellbooks.data.LearnedSpells;
 import com.nms.nomorespellbooks.data.NmsAttachments;
 import com.nms.nomorespellbooks.data.SpellCosts;
 import com.nms.nomorespellbooks.data.SpellCostsReload;
+import com.nms.nomorespellbooks.data.SpellPresets;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
 import com.nms.nomorespellbooks.data.TeachOffers;
@@ -16,6 +19,7 @@ import com.nms.nomorespellbooks.data.UnpaidLevels;
 import com.nms.nomorespellbooks.logic.InkRefund;
 import com.nms.nomorespellbooks.logic.InstallRules;
 import com.nms.nomorespellbooks.logic.PaidLevels;
+import com.nms.nomorespellbooks.logic.PresetRules;
 import com.nms.nomorespellbooks.logic.SlotCost;
 import com.nms.nomorespellbooks.logic.TeachRules;
 import com.nms.nomorespellbooks.world.NmsAttributes;
@@ -30,6 +34,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -167,15 +173,17 @@ public final class NmsServerHandler {
         SpellTask running = store.get();
         if (running != null) {
             refuse(player, Component.translatable("message.nomorespellbooks.task_busy",
-                spellName(player, running.spellId())));
+                taskName(player, running)));
             return;
         }
         store.set(task);
         player.displayClientMessage(Component.translatable(
-            task.kind() == SpellTask.Kind.LEARN
-                ? "message.nomorespellbooks.learn_started"
-                : "message.nomorespellbooks.install_started",
-            spellName(player, task.spellId()), formatTicks(task.totalTicks())), true);
+            switch (task.kind()) {
+                case LEARN -> "message.nomorespellbooks.learn_started";
+                case SWAP -> "message.nomorespellbooks.preset_swap_started";
+                default -> "message.nomorespellbooks.install_started";
+            },
+            taskName(player, task), formatTicks(task.totalTicks())), true);
         syncTo(player);
     }
 
@@ -223,7 +231,7 @@ public final class NmsServerHandler {
             endSession(player, task);
             player.displayClientMessage(
                 Component.translatable("message.nomorespellbooks.task_aborted",
-                    spellName(player, task.spellId())), true);
+                    taskName(player, task)), true);
             syncTo(player);
             return;
         }
@@ -264,6 +272,10 @@ public final class NmsServerHandler {
             finishTeach(teacher, player, task.spellId(), task.level());
             return;
         }
+        if (task.isSwap()) {
+            applySwap(player, task.slot(), true);
+            return;
+        }
         if (task.kind() == SpellTask.Kind.LEARN) {
             finishLearn(player, task.slot(), task.spellId(), task.level());
         } else if (!applyInstall(player, task.spellId(), task.level(), true)) {
@@ -281,6 +293,8 @@ public final class NmsServerHandler {
 
     /** Whether a running task's preconditions still hold. */
     private static boolean stillValid(ServerPlayer player, SpellTask task) {
+        // A swap's spellId is a placeholder; it stays valid while its preset exists.
+        if (task.isSwap()) return NmsAttachments.presets(player).get(task.slot()).isPresent();
         AbstractSpell spell = IronsSpellsBridge.spell(task.spellId());
         if (spell == null) return false;
         if (IronsSpellsBridge.isLockedFor(spell, player)) return false;
@@ -718,6 +732,173 @@ public final class NmsServerHandler {
         return true;
     }
 
+    // ---- loadout presets ---------------------------------------------------
+
+    public static void savePreset(NmsPayloads.SavePreset p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            if (refusePresetEdit(player)) return;
+            List<InstalledEntry> loadout = NmsAttachments.installed(player).entries();
+            if (loadout.isEmpty()) { refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_empty")); return; }
+            if (!PresetRules.validName(p.name())) { refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_name")); return; }
+            SpellPresets presets = NmsAttachments.presets(player);
+            SpellPresets.Preset preset = new SpellPresets.Preset(p.name().trim(), loadout);
+            if (p.index() < 0) {
+                if (!presets.add(preset)) {
+                    refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_full", PresetRules.MAX_PRESETS));
+                    return;
+                }
+            } else if (presets.get(p.index()).isPresent()) {
+                presets.set(p.index(), preset);
+            } else {
+                return;
+            }
+            inform(player, Component.translatable("message.nomorespellbooks.preset_saved", preset.name()));
+            syncTo(player);
+        });
+    }
+
+    public static void renamePreset(NmsPayloads.RenamePreset p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            if (refusePresetEdit(player)) return;
+            if (!PresetRules.validName(p.name())) { refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_name")); return; }
+            NmsAttachments.presets(player).rename(p.index(), p.name().trim());
+            syncTo(player);
+        });
+    }
+
+    public static void deletePreset(NmsPayloads.DeletePreset p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            if (refusePresetEdit(player)) return;
+            NmsAttachments.presets(player).remove(p.index());
+            syncTo(player);
+        });
+    }
+
+    public static void movePreset(NmsPayloads.MovePreset p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            if (refusePresetEdit(player)) return;
+            NmsAttachments.presets(player).move(p.index(), Integer.signum(p.delta()));
+            syncTo(player);
+        });
+    }
+
+    public static void swapPreset(NmsPayloads.SwapPreset p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> swapPreset((ServerPlayer) ctx.player(), p.index()));
+    }
+
+    /** Start (or, when it costs no time, apply) a swap of the whole loadout to preset {@code index}. */
+    static void swapPreset(ServerPlayer player, int index) {
+        if (refuseIfLocked(player)) return;
+        SpellPresets.Preset preset = NmsAttachments.presets(player).get(index).orElse(null);
+        if (preset == null) return;
+        SpellTask running = NmsAttachments.task(player).get();
+        if (running != null) {
+            refuse(player, Component.translatable("message.nomorespellbooks.task_busy", taskName(player, running)));
+            return;
+        }
+        Applied applied = applied(player, preset);
+        if (applied.entries().isEmpty()) {
+            refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_nothing", preset.name()));
+            return;
+        }
+        int cost = applied.cost();
+        if (!SlotCost.fitsInstall(Config.enableSpellSlots(), slotBudget(player), 0, cost)) {
+            refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_slots", cost, slotBudget(player)));
+            return;
+        }
+        List<String> installedIds = new ArrayList<>();
+        for (InstalledEntry e : NmsAttachments.installed(player).entries()) installedIds.add(e.spellId().toString());
+        List<String> appliedIds = new ArrayList<>();
+        for (InstalledEntry e : applied.entries()) appliedIds.add(e.spellId().toString());
+        int ticks = PresetRules.swapTicks(NmsGameRules.installTakesTime(player.level()),
+            NmsGameRules.presetSwapTakesTime(player.level()), installTicks(player), appliedIds, installedIds);
+        if (ticks > 0) {
+            startTask(player, new SpellTask(SpellTask.Kind.SWAP, NoMoreSpellbooks.loc("preset"), 0, index, ticks, ticks));
+        } else {
+            applySwap(player, index, false);
+        }
+    }
+
+    /**
+     * Replace the loadout with preset {@code index}, re-checking what can be applied and the slot
+     * budget. {@code finishing}: a timed swap is completing, so a refusal reads as a cancellation.
+     */
+    private static void applySwap(ServerPlayer player, int index, boolean finishing) {
+        SpellPresets presets = NmsAttachments.presets(player);
+        SpellPresets.Preset preset = presets.get(index).orElse(null);
+        if (preset == null) { syncTo(player); return; }
+        Applied applied = applied(player, preset);
+        if (applied.entries().isEmpty()) {
+            refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_nothing", preset.name()));
+            syncTo(player);
+            return;
+        }
+        if (!SlotCost.fitsInstall(Config.enableSpellSlots(), slotBudget(player), 0, applied.cost())) {
+            refuse(player, Component.translatable(finishing
+                ? "message.nomorespellbooks.swap_cancelled_slots"
+                : "message.nomorespellbooks.preset_refused_slots", applied.cost(), slotBudget(player)));
+            syncTo(player);
+            return;
+        }
+        InstalledSpells installed = NmsAttachments.installed(player);
+        installed.clear();
+        ChosenLevels chosen = NmsAttachments.chosen(player);
+        for (InstalledEntry e : applied.entries()) {
+            installed.put(e.spellId(), e.level());
+            chosen.set(e.spellId(), e.level());
+        }
+        presets.setActive(index);
+        inform(player, applied.skipped().isEmpty()
+            ? Component.translatable("message.nomorespellbooks.preset_swapped", preset.name())
+            : Component.translatable("message.nomorespellbooks.preset_skipped", preset.name(), String.join(", ", applied.skipped())));
+        // Flagged as a swap so the client keeps Iron's selection in place.
+        syncTo(player, true);
+    }
+
+    /** What a preset would install right now: known, unlocked spells at levels the player can use. */
+    private record Applied(List<InstalledEntry> entries, List<String> skipped, int cost) {}
+
+    private static Applied applied(ServerPlayer player, SpellPresets.Preset preset) {
+        LearnedSpells learned = NmsAttachments.learned(player);
+        SpellCosts costs = SpellCostsReload.active();
+        List<InstalledEntry> out = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        int cost = 0;
+        for (InstalledEntry e : preset.entries()) {
+            AbstractSpell spell = IronsSpellsBridge.spell(e.spellId());
+            int cap = learned.cap(e.spellId());
+            if (spell == null || !InstallRules.canInstall(cap) || IronsSpellsBridge.isLockedFor(spell, player)) {
+                skipped.add(spell == null ? e.spellId().toString() : spellName(player, e.spellId()).getString());
+                continue;
+            }
+            int level = InstallRules.clampLevel(e.level(), IronsSpellsBridge.spellMin(spell), IronsSpellsBridge.spellMax(spell), cap);
+            out.add(new InstalledEntry(e.spellId(), level));
+            cost += costs.costAt(e.spellId(), level);
+        }
+        return new Applied(out, skipped, cost);
+    }
+
+    /** Preset edits are refused under the teaching lock and while a swap runs (it refers to an index). */
+    private static boolean refusePresetEdit(ServerPlayer player) {
+        if (refuseIfLocked(player)) return true;
+        SpellTask t = NmsAttachments.task(player).get();
+        if (t != null && t.isSwap()) {
+            refuse(player, Component.translatable("message.nomorespellbooks.preset_refused_swap_running"));
+            return true;
+        }
+        return false;
+    }
+
+    /** How a running task is named in messages: the spell, or the preset being swapped to. */
+    private static Component taskName(ServerPlayer player, SpellTask task) {
+        if (!task.isSwap()) return spellName(player, task.spellId());
+        return Component.literal(NmsAttachments.presets(player).get(task.slot()).map(SpellPresets.Preset::name).orElse("preset"));
+    }
+
     // ---- slots and the teaching lock --------------------------------------
 
     /**
@@ -796,12 +977,17 @@ public final class NmsServerHandler {
             : String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
-    public static void syncTo(ServerPlayer player) {
+    public static void syncTo(ServerPlayer player) { syncTo(player, false); }
+
+    /** @param presetSwap the loadout was just replaced by a preset swap */
+    static void syncTo(ServerPlayer player, boolean presetSwap) {
         LearnedSpells l = NmsAttachments.learned(player);
         InstalledSpells in = NmsAttachments.installed(player);
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncLearned(l.view()));
-        PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncInstalled(in.entries()));
+        PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncInstalled(in.entries(), presetSwap));
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncChosenLevels(NmsAttachments.chosen(player).view()));
+        SpellPresets presets = NmsAttachments.presets(player);
+        PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncPresets(presets.list(), presets.active()));
         PacketDistributor.sendToPlayer(player, new NmsPayloads.SyncTask(
             Optional.ofNullable(NmsAttachments.task(player).get())));
         // Casting works via SpellSelectionHandler (installed spells are injected into Iron's spell
