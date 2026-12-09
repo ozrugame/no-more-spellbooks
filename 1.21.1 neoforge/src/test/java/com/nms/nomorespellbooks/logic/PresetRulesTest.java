@@ -68,4 +68,12 @@ class PresetRulesTest {
         assertEquals(-1, PresetRules.sliceAt(5, 5, 4, 20));
         assertEquals(-1, PresetRules.sliceAt(0, -50, 0, 20));
     }
+
+    @Test
+    void loadedNamesAreCutToTheNameLimit() {
+        assertEquals("abc", PresetRules.clampName("abc"));
+        String long64 = "x".repeat(64);
+        assertEquals(PresetRules.MAX_NAME, PresetRules.clampName(long64).length());
+        assertEquals("", PresetRules.clampName(null));
+    }
 }
