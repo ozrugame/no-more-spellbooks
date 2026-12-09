@@ -232,6 +232,8 @@ public final class NmsServerHandler {
         boolean timed = switch (task.kind()) {
             case LEARN, TEACH, STUDY -> NmsGameRules.learnTakesTime(player.level());
             case INSTALL -> NmsGameRules.installTakesTime(player.level());
+            case SWAP -> NmsGameRules.installTakesTime(player.level())
+                && NmsGameRules.presetSwapTakesTime(player.level());
         };
 
         SpellTask next = timed ? task.withTicksLeft(task.ticksLeft() - 1) : task.withTicksLeft(0);
