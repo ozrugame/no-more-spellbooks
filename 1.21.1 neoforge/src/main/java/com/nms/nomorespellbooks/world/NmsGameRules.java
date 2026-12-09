@@ -23,6 +23,7 @@ import javax.annotation.Nullable;
  *   /gamerule nmsSpellTeachEnabled true
  *   /gamerule nmsSpellTeachRange 8
  *   /gamerule nmsSpellTeachLocksCodex true
+ *   /gamerule nmsPresetSwapTakesTime true
  * </pre>
  *
  * <p>{@code nmsSpellLearnTimeTicks} / {@code ...PerLevel} are the fallback used for any spell the
@@ -43,6 +44,7 @@ public final class NmsGameRules {
     public static GameRules.Key<GameRules.BooleanValue> TEACH_ENABLED;
     public static GameRules.Key<GameRules.IntegerValue> TEACH_RANGE;
     public static GameRules.Key<GameRules.BooleanValue> TEACH_LOCKS_CODEX;
+    public static GameRules.Key<GameRules.BooleanValue> PRESET_SWAP_TAKES_TIME;
 
     /**
      * Registers the rules. Must run before a level is loaded (called from common setup), because
@@ -66,6 +68,8 @@ public final class NmsGameRules {
         TEACH_RANGE = GameRules.register("nmsSpellTeachRange", GameRules.Category.PLAYER,
             GameRules.IntegerValue.create(8, (server, v) -> broadcast(server)));
         TEACH_LOCKS_CODEX = GameRules.register("nmsSpellTeachLocksCodex", GameRules.Category.PLAYER,
+            GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
+        PRESET_SWAP_TAKES_TIME = GameRules.register("nmsPresetSwapTakesTime", GameRules.Category.PLAYER,
             GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
     }
 
@@ -109,6 +113,14 @@ public final class NmsGameRules {
      */
     public static boolean teachLocksCodex(@Nullable Level level) {
         return bool(level, TEACH_LOCKS_CODEX, true);
+    }
+
+    /**
+     * Whether swapping to a preset takes install time (only while nmsSpellInstallTakesTime is on).
+     * Off: swaps are instant even when single installs are timed.
+     */
+    public static boolean presetSwapTakesTime(@Nullable Level level) {
+        return bool(level, PRESET_SWAP_TAKES_TIME, true);
     }
 
     private static boolean bool(@Nullable Level level, GameRules.Key<GameRules.BooleanValue> key, boolean def) {

@@ -25,6 +25,7 @@ import javax.annotation.Nullable;
  *   /gamerule nmsSpellTeachEnabled true
  *   /gamerule nmsSpellTeachRange 8
  *   /gamerule nmsSpellTeachLocksCodex true
+ *   /gamerule nmsPresetSwapTakesTime true
  * </pre>
  *
  * <p>{@code nmsSpellLearnTimeTicks} / {@code ...PerLevel} are the fallback used for any spell the
@@ -41,6 +42,7 @@ public final class NmsGameRules {
     public static GameRules.Key<GameRules.IntegerValue> LEARN_TIME_TICKS;
     public static GameRules.Key<GameRules.IntegerValue> LEARN_TIME_PER_LEVEL;
     public static GameRules.Key<GameRules.BooleanValue> INSTALL_TAKES_TIME;
+    public static GameRules.Key<GameRules.BooleanValue> PRESET_SWAP_TAKES_TIME;
     public static GameRules.Key<GameRules.IntegerValue> INSTALL_TIME_TICKS;
     public static GameRules.Key<GameRules.BooleanValue> TEACH_ENABLED;
     public static GameRules.Key<GameRules.IntegerValue> TEACH_RANGE;
@@ -63,6 +65,8 @@ public final class NmsGameRules {
             GameRules.BooleanValue.create(false, (server, v) -> broadcast(server)));
         INSTALL_TIME_TICKS = GameRules.register("nmsSpellInstallTimeTicks", GameRules.Category.PLAYER,
             GameRules.IntegerValue.create(100, (server, v) -> broadcast(server)));
+        PRESET_SWAP_TAKES_TIME = GameRules.register("nmsPresetSwapTakesTime", GameRules.Category.PLAYER,
+            GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
         TEACH_ENABLED = GameRules.register("nmsSpellTeachEnabled", GameRules.Category.PLAYER,
             GameRules.BooleanValue.create(true, (server, v) -> broadcast(server)));
         TEACH_RANGE = GameRules.register("nmsSpellTeachRange", GameRules.Category.PLAYER,
@@ -93,6 +97,14 @@ public final class NmsGameRules {
 
     public static int installTimeTicks(@Nullable Level level) {
         return Math.max(0, integer(level, INSTALL_TIME_TICKS, 100));
+    }
+
+    /**
+     * Whether swapping to a preset takes install time (only while nmsSpellInstallTakesTime is on).
+     * Off: swaps are instant even when single installs are timed.
+     */
+    public static boolean presetSwapTakesTime(@Nullable Level level) {
+        return bool(level, PRESET_SWAP_TAKES_TIME, true);
     }
 
     /** Whether players may teach each other spells in this world: the allowTeaching config and the rule. */

@@ -30,7 +30,8 @@ public final class NmsSettings {
             NmsGameRules.teachLocksCodex(level),
             Config.enableSpellSlots(),
             SpellCostsReload.active().view(),
-            Config.allowUnlearn()));
+            Config.allowUnlearn(),
+            NmsGameRules.presetSwapTakesTime(level)));
     }
 
     public static void sendToAll(MinecraftServer server) {

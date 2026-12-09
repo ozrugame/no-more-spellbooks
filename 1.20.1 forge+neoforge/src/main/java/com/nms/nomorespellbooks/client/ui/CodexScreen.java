@@ -24,6 +24,8 @@ public class CodexScreen extends Screen implements NmsRefreshable {
     private static final int WIN_W = 320;
     private static final int WIN_H = 200;
     private static final int LINE_H = 12;
+    /** Height of the Installed tab's preset bar (selector, Presets…, swap progress). */
+    private static final int BAR_H = 18;
     private static final long FOOTER_MS = 3000;
 
     private int left, top;
@@ -103,25 +105,62 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         this.listW = WIN_W - pad * 2;
         this.listH = (top + WIN_H - pad) - this.listY;
 
+        if (controller.tab() == Tab.INSTALLED) addPresetBar();
+
         layoutGrid();
         rebuildRows();
         syncTabSelection();
     }
 
+    /** Selector (opens the quick list), Presets… (manager), and Cancel while a swap runs. */
+    private void addPresetBar() {
+        int bx = listX + 3, by = listY + 2, bh = BAR_H - 4;
+        var presets = CodexController.presets();
+        int active = CodexController.activePreset();
+        Component label = presets.isEmpty()
+            ? Component.translatable("label.nomorespellbooks.presets_none")
+            : Component.translatable("label.nomorespellbooks.preset_selector",
+                active >= 0 && active < presets.size() ? presets.get(active).name()
+                    : "—");
+        int selW = this.font.width(label) + 14;
+        PanelButton selector = addRenderableWidget(new PanelButton(bx, by, selW, bh, label, () -> {
+            if (this.minecraft != null)
+                this.minecraft.setScreen(new PresetListPopup(this, controller, bx, by + bh + 1));
+        }));
+        Component manage = Component.translatable("label.nomorespellbooks.presets_manage");
+        int manW = this.font.width(manage) + 12;
+        addRenderableWidget(new PanelButton(listX + listW - 3 - manW, by, manW, bh, manage, () -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new PresetsScreen(this, controller));
+        }));
+        var task = com.nms.nomorespellbooks.client.NmsClientData.task;
+        if (task != null && task.isSwap()) {
+            Component cancel = net.minecraft.network.chat.CommonComponents.GUI_CANCEL;
+            int cw = this.font.width(cancel) + 12;
+            addRenderableWidget(new PanelButton(listX + listW - 3 - manW - 4 - cw, by, cw, bh, cancel, controller::cancelTask));
+            swapBarX = bx + selW + 6;
+            swapBarRight = listX + listW - 3 - manW - 4 - cw - 6;
+        } else {
+            swapBarX = swapBarRight = 0;
+        }
+    }
+
+    private int swapBarX, swapBarRight;
+
     private boolean showSlotLine() { return controller.tab() == Tab.INSTALLED && CodexController.slotsEnabled(); }
 
     /** The grid sits inside the list well, below the slot line when it shows. */
+    private int barH() { return controller.tab() == Tab.INSTALLED ? BAR_H : 0; }
+
     private void layoutGrid() {
-        int lineH = showSlotLine() ? LINE_H : 0;
-        grid.setArea(listX + 1, listY + 1 + lineH, listW - 2, listH - 2 - lineH);
+        int top = barH() + (showSlotLine() ? LINE_H : 0);
+        grid.setArea(listX + 1, listY + 1 + top, listW - 2, listH - 2 - top);
     }
 
     private void switchTab(Tab t) {
         controller.tab(t);
         grid.resetPosition();
-        layoutGrid();
-        rebuildRows();
-        syncTabSelection();
+        // The preset bar's buttons exist only on the Installed tab.
+        this.rebuildWidgets();
     }
 
     private void syncTabSelection() {
@@ -183,15 +222,28 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         if (showSlotLine()) {
             int used = CodexController.slotsUsed(null), budget = CodexController.slotBudget();
             String line = Component.translatable("label.nomorespellbooks.slots", used, budget).getString();
-            g.drawString(this.font, line, listX + 4, listY + 3,
+            g.drawString(this.font, line, listX + 4, listY + 3 + barH(),
                 used > budget ? GridStyle.PANEL.warning() : Palette.TEXT_SECOND, false);
         }
 
+        renderSwapProgress(g);
         for (var w : this.renderables) w.render(g, mx, my, pt);
         renderDropTargets(g);
         grid.render(g, this.font, mx, my);
         renderFooter(g);
         grid.renderTooltip(g, this.font, mx, my);
+    }
+
+    /** Thin bar and time left for a running preset swap, between the selector and Cancel. */
+    private void renderSwapProgress(GuiGraphics g) {
+        var task = com.nms.nomorespellbooks.client.NmsClientData.task;
+        if (task == null || !task.isSwap() || swapBarRight - swapBarX < 30) return;
+        String left = CodexController.formatTicks(task.ticksLeft());
+        int barRight = swapBarRight - this.font.width(left) - 4;
+        int y = listY + 2 + (BAR_H - 4) / 2 - 2;
+        g.fill(swapBarX, y, barRight, y + 4, Palette.BTN_FILL_DISABLED);
+        g.fill(swapBarX, y, swapBarX + (int) ((barRight - swapBarX) * task.progress()), y + 4, Palette.TEXT_HEADER);
+        g.drawString(this.font, left, barRight + 4, y - 2, Palette.TEXT_SECOND, false);
     }
 
     /** Outlines the tab buttons that accept the icon being dragged. */

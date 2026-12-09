@@ -26,10 +26,12 @@ public final class NmsAttachments {
     private static final String KEY_TASK = "nms_task";
     private static final String KEY_CHOSEN = "nms_chosen";
     private static final String KEY_SLOTS_INIT = "nms_slots_init";
+    private static final String KEY_PRESETS = "nms_presets";
     private static final Map<UUID, LearnedSpells> LEARNED_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, InstalledSpells> INSTALLED_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, ActiveTask> TASK_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, ChosenLevels> CHOSEN_CACHE = new ConcurrentHashMap<>();
+    private static final Map<UUID, SpellPresets> PRESETS_CACHE = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> SLOTS_INIT_CACHE = new ConcurrentHashMap<>();
 
     public static LearnedSpells learned(Player p) {
@@ -65,6 +67,14 @@ public final class NmsAttachments {
         return new ChosenLevels();
     }
 
+    /** Saved loadout presets and which one was swapped to last. */
+    public static SpellPresets presets(Player p) {
+        if (p instanceof ServerPlayer sp)
+            return PRESETS_CACHE.computeIfAbsent(sp.getUUID(),
+                u -> load(sp, KEY_PRESETS, SpellPresets.CODEC, SpellPresets::new));
+        return new SpellPresets();
+    }
+
     /** Whether {@code defaultSpellSlots} was already applied to this player's attribute base. */
     public static boolean slotsInitialized(Player p) {
         if (p instanceof ServerPlayer sp)
@@ -90,6 +100,7 @@ public final class NmsAttachments {
         put(sp, KEY_INSTALLED, InstalledSpells.CODEC, installed(sp));
         put(sp, KEY_TASK, ActiveTask.CODEC, task(sp));
         put(sp, KEY_CHOSEN, ChosenLevels.CODEC, chosen(sp));
+        put(sp, KEY_PRESETS, SpellPresets.CODEC, presets(sp));
         if (slotsInitialized(sp)) sp.getPersistentData().putBoolean(KEY_SLOTS_INIT, true);
     }
 
@@ -104,6 +115,7 @@ public final class NmsAttachments {
         INSTALLED_CACHE.remove(sp.getUUID());
         TASK_CACHE.remove(sp.getUUID());
         CHOSEN_CACHE.remove(sp.getUUID());
+        PRESETS_CACHE.remove(sp.getUUID());
         SLOTS_INIT_CACHE.remove(sp.getUUID());
     }
 }
