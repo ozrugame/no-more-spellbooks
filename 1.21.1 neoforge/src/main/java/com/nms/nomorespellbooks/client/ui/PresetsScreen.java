@@ -18,8 +18,9 @@ import java.util.List;
 
 /**
  * Preset manager, opened from the Installed tab: each preset with its loadout as icons, and
- * Overwrite (with the current loadout), Rename (to the name in the box) and Delete (click twice).
- * The box at the bottom names a new preset saved from the current loadout.
+ * Overwrite (with the current loadout; click twice), Rename and Delete (click twice). Rename with a
+ * name already typed in the box uses it; otherwise it puts that preset's name in the box to edit and
+ * becomes Apply. The box at the bottom also names a new preset saved from the current loadout.
  */
 public class PresetsScreen extends Screen implements NmsRefreshable {
 
@@ -37,6 +38,10 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
     private String nameValue;
     /** Index whose Delete was clicked once and now asks for confirmation, or -1. */
     private int armedDelete = -1;
+    /** Index whose Overwrite was clicked once and now asks for confirmation, or -1. */
+    private int armedOverwrite = -1;
+    /** Index whose name is in the box being edited (its Rename reads Apply), or -1. */
+    private int renaming = -1;
 
     public PresetsScreen(Screen codex, CodexController controller) {
         super(Component.translatable("label.nomorespellbooks.presets"));
@@ -50,6 +55,8 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
     public void nmsRefresh() {
         if (codex instanceof NmsRefreshable r) r.nmsRefresh();
         armedDelete = -1;
+        armedOverwrite = -1;
+        renaming = -1;
         this.rebuildWidgets();
     }
 
@@ -61,7 +68,8 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
         boolean busy = CodexController.locked() || (NmsClientData.task != null && NmsClientData.task.isSwap());
         boolean hasLoadout = !NmsClientData.INSTALLED.isEmpty();
 
-        int buttonsW = width("label.nomorespellbooks.preset_overwrite") + width("label.nomorespellbooks.preset_rename")
+        int buttonsW = Math.max(width("label.nomorespellbooks.preset_overwrite"), width("label.nomorespellbooks.preset_overwrite_confirm"))
+            + Math.max(width("label.nomorespellbooks.preset_rename"), width("label.nomorespellbooks.preset_rename_apply"))
             + width("label.nomorespellbooks.preset_delete_confirm") + 3 * 16 + 8;
         int nameW = 80;
         for (SpellPresets.Preset p : presets) nameW = Math.max(nameW, this.font.width(p.name()) + 6);
@@ -79,21 +87,37 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
                 ? "label.nomorespellbooks.preset_delete_confirm" : "label.nomorespellbooks.preset_delete");
             bx -= this.font.width(delLabel) + 12;
             AbstractButton del = PopupTheme.button(bx, rowY, this.font.width(delLabel) + 12, BTN_H, delLabel, () -> {
-                if (armedDelete == index) { controller.deletePreset(index); armedDelete = -1; }
-                else { armedDelete = index; this.rebuildWidgets(); }
+                if (armedDelete == index) { armedDelete = -1; controller.deletePreset(index); }
+                else { armedDelete = index; armedOverwrite = -1; this.rebuildWidgets(); }
             });
             del.active = !busy;
             addRenderableWidget(del);
-            Component ren = Component.translatable("label.nomorespellbooks.preset_rename");
+            Component ren = Component.translatable(renaming == i
+                ? "label.nomorespellbooks.preset_rename_apply" : "label.nomorespellbooks.preset_rename");
             bx -= this.font.width(ren) + 12 + 4;
-            AbstractButton rename = PopupTheme.button(bx, rowY, this.font.width(ren) + 12, BTN_H, ren,
-                () -> controller.renamePreset(index, typedName()));
+            AbstractButton rename = PopupTheme.button(bx, rowY, this.font.width(ren) + 12, BTN_H, ren, () -> {
+                if (renaming == index || (renaming < 0 && nameValue != null)) {
+                    controller.renamePreset(index, typedName());
+                    renaming = -1;
+                    nameValue = null;
+                } else {
+                    // Nothing typed yet: put this preset's name in the box to edit instead of
+                    // renaming it to the box's "Preset N" placeholder.
+                    renaming = index;
+                    nameValue = presets.get(index).name();
+                    this.rebuildWidgets();
+                    this.setFocused(nameBox);
+                }
+            });
             rename.active = !busy;
             addRenderableWidget(rename);
-            Component over = Component.translatable("label.nomorespellbooks.preset_overwrite");
+            Component over = Component.translatable(armedOverwrite == i
+                ? "label.nomorespellbooks.preset_overwrite_confirm" : "label.nomorespellbooks.preset_overwrite");
             bx -= this.font.width(over) + 12 + 4;
-            AbstractButton overwrite = PopupTheme.button(bx, rowY, this.font.width(over) + 12, BTN_H, over,
-                () -> controller.savePreset(index, presets.get(index).name()));
+            AbstractButton overwrite = PopupTheme.button(bx, rowY, this.font.width(over) + 12, BTN_H, over, () -> {
+                if (armedOverwrite == index) { armedOverwrite = -1; controller.savePreset(index, presets.get(index).name()); }
+                else { armedOverwrite = index; armedDelete = -1; this.rebuildWidgets(); }
+            });
             overwrite.active = !busy && hasLoadout;
             addRenderableWidget(overwrite);
         }
@@ -113,6 +137,7 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
         AbstractButton saveNew = PopupTheme.button(x + PAD, bottomY, this.font.width(save) + 16, BTN_H, save, () -> {
             controller.savePreset(-1, typedName());
             nameValue = null;
+            renaming = -1;
         });
         saveNew.active = !busy && hasLoadout && presets.size() < PresetRules.MAX_PRESETS;
         addRenderableWidget(saveNew);

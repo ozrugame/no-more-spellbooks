@@ -81,5 +81,11 @@ public final class NmsClient {
     @SubscribeEvent
     public static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
         com.nms.nomorespellbooks.client.NmsClientData.clearOffer();
+        PresetWheel.reset();
+    }
+
+    @SubscribeEvent
+    public static void onMouseButton(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre e) {
+        PresetWheel.onMouseButton(e);
     }
 }
