@@ -4,6 +4,7 @@ import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.client.NmsClientData;
 import com.nms.nomorespellbooks.data.InstalledEntry;
 import com.nms.nomorespellbooks.data.SpellCosts;
+import com.nms.nomorespellbooks.data.SpellPresets;
 import com.nms.nomorespellbooks.data.SpellTask;
 import com.nms.nomorespellbooks.data.SpellTimes;
 import com.nms.nomorespellbooks.data.SpellTimesReload;
@@ -34,7 +35,8 @@ public final class NmsNetwork {
     // "3" since 1.5.0: SyncSettings dropped maxInstalled and gained teachLocksCodex, slotsEnabled and
     // the slot cost table, and chosen levels got their own messages.
     // "4": SyncSettings gained unlearnEnabled (allowUnlearn config).
-    private static final String VERSION = "4";
+    // "5" (1.6.0): loadout presets; SyncSettings gained presetSwapTakesTime, SyncInstalled a swap flag.
+    private static final String VERSION = "5";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         NoMoreSpellbooks.loc("main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -97,14 +99,10 @@ public final class NmsNetwork {
         CHANNEL.messageBuilder(NmsPayloads.SyncInstalled.class, 6, NetworkDirection.PLAY_TO_CLIENT)
             .encoder((m, buf) -> {
                 buf.writeVarInt(m.entries().size());
-                for (InstalledEntry e : m.entries()) { buf.writeResourceLocation(e.spellId()); buf.writeVarInt(e.level()); }
+                writeEntries(buf, m.entries());
+                buf.writeBoolean(m.presetSwap());
             })
-            .decoder(buf -> {
-                int n = buf.readVarInt();
-                List<InstalledEntry> l = new ArrayList<>();
-                for (int i = 0; i < n; i++) { ResourceLocation id = buf.readResourceLocation(); l.add(new InstalledEntry(id, buf.readVarInt())); }
-                return new NmsPayloads.SyncInstalled(l);
-            })
+            .decoder(buf -> new NmsPayloads.SyncInstalled(readEntries(buf), buf.readBoolean()))
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncInstalled(m); ctx.get().setPacketHandled(true); })
             .add();
 
@@ -169,6 +167,7 @@ public final class NmsNetwork {
                     buf.writeVarInt(e.costs().size());
                     e.costs().forEach((lvl, c) -> { buf.writeVarInt(lvl); buf.writeVarInt(c); });
                 });
+                buf.writeBoolean(m.presetSwapTakesTime());
             })
             .decoder(buf -> {
                 boolean learnTime = buf.readBoolean();
@@ -199,7 +198,8 @@ public final class NmsNetwork {
                     costs.put(id, new SpellCosts.Entry(flat, ranges));
                 }
                 return new NmsPayloads.SyncSettings(learnTime, base, perLevel, installTime,
-                    installTicks, teachEnabled, teachRange, teachLocksCodex, slotsEnabled, unlearnEnabled, times, costs);
+                    installTicks, teachEnabled, teachRange, teachLocksCodex, slotsEnabled, unlearnEnabled, times, costs,
+                    buf.readBoolean());
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncSettings(m); ctx.get().setPacketHandled(true); })
             .add();
@@ -254,6 +254,64 @@ public final class NmsNetwork {
             })
             .consumerMainThread((m, ctx) -> { NmsClientData.onSyncChosen(m); ctx.get().setPacketHandled(true); })
             .add();
+
+        // Preset index -1 means "new"; shifted by one to stay a VarInt.
+        CHANNEL.messageBuilder(NmsPayloads.SavePreset.class, 16, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> { buf.writeVarInt(m.index() + 1); buf.writeUtf(m.name(), 64); })
+            .decoder(buf -> new NmsPayloads.SavePreset(buf.readVarInt() - 1, buf.readUtf(64)))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.savePreset(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.RenamePreset.class, 17, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> { buf.writeVarInt(m.index()); buf.writeUtf(m.name(), 64); })
+            .decoder(buf -> new NmsPayloads.RenamePreset(buf.readVarInt(), buf.readUtf(64)))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.renamePreset(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.DeletePreset.class, 18, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> buf.writeVarInt(m.index()))
+            .decoder(buf -> new NmsPayloads.DeletePreset(buf.readVarInt()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.deletePreset(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.MovePreset.class, 19, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> { buf.writeVarInt(m.index()); buf.writeInt(m.delta()); })
+            .decoder(buf -> new NmsPayloads.MovePreset(buf.readVarInt(), buf.readInt()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.movePreset(m, sp)))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.SwapPreset.class, 20, NetworkDirection.PLAY_TO_SERVER)
+            .encoder((m, buf) -> buf.writeVarInt(m.index()))
+            .decoder(buf -> new NmsPayloads.SwapPreset(buf.readVarInt()))
+            .consumerMainThread((m, ctx) -> handleServer(ctx, sp -> NmsServerHandler.swapPreset(sp, m.index())))
+            .add();
+
+        CHANNEL.messageBuilder(NmsPayloads.SyncPresets.class, 21, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder((m, buf) -> {
+                buf.writeVarInt(m.presets().size());
+                for (SpellPresets.Preset p : m.presets()) { buf.writeUtf(p.name(), 64); writeEntries(buf, p.entries()); }
+                buf.writeVarInt(m.active() + 1);
+            })
+            .decoder(buf -> {
+                int n = buf.readVarInt();
+                List<SpellPresets.Preset> l = new ArrayList<>();
+                for (int i = 0; i < n; i++) l.add(new SpellPresets.Preset(buf.readUtf(64), readEntries(buf)));
+                return new NmsPayloads.SyncPresets(l, buf.readVarInt() - 1);
+            })
+            .consumerMainThread((m, ctx) -> { NmsClientData.onSyncPresets(m); ctx.get().setPacketHandled(true); })
+            .add();
+    }
+
+    private static void writeEntries(net.minecraft.network.FriendlyByteBuf buf, List<InstalledEntry> entries) {
+        buf.writeVarInt(entries.size());
+        for (InstalledEntry e : entries) { buf.writeResourceLocation(e.spellId()); buf.writeVarInt(e.level()); }
+    }
+
+    private static List<InstalledEntry> readEntries(net.minecraft.network.FriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        List<InstalledEntry> l = new ArrayList<>();
+        for (int i = 0; i < n; i++) { ResourceLocation id = buf.readResourceLocation(); l.add(new InstalledEntry(id, buf.readVarInt())); }
+        return l;
     }
 
     /** Push the world's timing rules + learn-time table to one player. */
@@ -271,7 +329,8 @@ public final class NmsNetwork {
             com.nms.nomorespellbooks.Config.enableSpellSlots(),
             com.nms.nomorespellbooks.Config.allowUnlearn(),
             SpellTimesReload.active().view(),
-            com.nms.nomorespellbooks.data.SpellCostsReload.active().view()));
+            com.nms.nomorespellbooks.data.SpellCostsReload.active().view(),
+            NmsGameRules.presetSwapTakesTime(level)));
     }
 
     /** Push the settings snapshot to every connected player (game-rule or config change). */

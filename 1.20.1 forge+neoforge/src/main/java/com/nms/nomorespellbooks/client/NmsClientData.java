@@ -31,6 +31,10 @@ public final class NmsClientData {
     public static volatile boolean teachLocksCodex = true;
     public static volatile boolean slotsEnabled = false;
     public static volatile boolean unlearnEnabled = true;
+    public static volatile boolean presetSwapTakesTime = true;
+    /** The player's presets, as last synced, and which one was swapped to last (-1 none). */
+    public static volatile List<com.nms.nomorespellbooks.data.SpellPresets.Preset> PRESETS = List.of();
+    public static volatile int activePreset = -1;
     public static volatile com.nms.nomorespellbooks.data.SpellCosts costs = com.nms.nomorespellbooks.data.SpellCosts.EMPTY;
     /** The player's chosen level per spell, as last synced. */
     public static final Map<ResourceLocation, Integer> CHOSEN = new java.util.HashMap<>();
@@ -63,8 +67,26 @@ public final class NmsClientData {
         dirty = true;
         // Rebuild Iron's client spell wheel so a freshly installed/removed spell shows immediately.
         // Runs only on the client (this is a clientbound packet handler).
-        try { io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager(); }
-        catch (Throwable ignored) {}
+        try {
+            // After a preset swap, keep Iron's selected position (or the new loadout's last spell)
+            // instead of whatever spell happened to sit at that index before.
+            int previous = p.presetSwap()
+                ? io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager().getGlobalSelectionIndex()
+                : -1;
+            io.redspace.ironsspellbooks.player.ClientMagicData.updateSpellSelectionManager();
+            if (p.presetSwap()) {
+                var manager = io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager();
+                int size = manager.getAllSpells().size();
+                if (size > 0) manager.makeSelection(
+                    com.nms.nomorespellbooks.logic.PresetRules.selectionAfterSwap(previous, size));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void onSyncPresets(NmsPayloads.SyncPresets p) {
+        PRESETS = List.copyOf(p.presets());
+        activePreset = p.active();
+        dirty = true;
     }
 
     public static void onSyncChosen(NmsPayloads.SyncChosenLevels p) {
@@ -92,6 +114,7 @@ public final class NmsClientData {
         teachLocksCodex = p.teachLocksCodex();
         slotsEnabled = p.slotsEnabled();
         unlearnEnabled = p.unlearnEnabled();
+        presetSwapTakesTime = p.presetSwapTakesTime();
         costs = new com.nms.nomorespellbooks.data.SpellCosts(p.costs());
         teachEnabled = p.teachEnabled();
         teachRange = p.teachRange();
