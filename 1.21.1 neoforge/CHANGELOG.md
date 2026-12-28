@@ -13,6 +13,11 @@
   Before, the click grabbed the mouse and left the wheel stuck. The wheel also closes when you leave
   a world.
 - **Quick list:** ▲/▼ are greyed while a swap runs, matching the preset names.
+- **Disconnect while learning or unlearning many spells at once** ("Failed encoding custom payload
+  irons_spellbooks:sync_player_data"). Unlearn and `/nomorespellbooks_learn_spell <player> all` could
+  kick the player.
+- **Preset limits on load:** saved names longer than 24 characters and lists longer than 8 presets are
+  cut to the limit when a world loads.
 
 ## 1.6.0
 
