@@ -279,9 +279,12 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
 
     private void drawBook(GuiGraphics g) {
         // Leather cover + outline.
-        g.fill(left, top, left + BOOK_W, top + BOOK_H, BookPalette.COVER);
-        Palette.outline(g, left, top, BOOK_W, BOOK_H, BookPalette.COVER_EDGE);
+        if (!UiTheme.draw(g, left, top, BOOK_W, BOOK_H, "book/cover")) {
+            g.fill(left, top, left + BOOK_W, top + BOOK_H, BookPalette.COVER);
+            Palette.outline(g, left, top, BOOK_W, BOOK_H, BookPalette.COVER_EDGE);
+        }
 
+        if (UiTheme.draw(g, left + COVER, top + COVER, BOOK_W - 2 * COVER, BOOK_H - 2 * COVER, "book/page")) return;
         int pTop = top + COVER, pBot = top + BOOK_H - COVER;
         // One continuous parchment sheet.
         g.fill(left + COVER, pTop, left + BOOK_W - COVER, pBot, BookPalette.PAGE);
@@ -298,10 +301,13 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
             String label = CodexController.tabLabel(tabs[i]);
             boolean sel = controller.tab() == tabs[i];
             boolean hover = inRect(mx, my, tabX[i], tabY, tabW[i], tabH);
-            if (sel) g.fill(tabX[i], tabY, tabX[i] + tabW[i], tabY + tabH, BookPalette.TAB_SEL);
-            else if (hover) g.fill(tabX[i], tabY, tabX[i] + tabW[i], tabY + tabH, BookPalette.ROW_HOVER);
-            // Every tab is framed so it reads as clickable.
-            Palette.outline(g, tabX[i], tabY, tabW[i], tabH, BookPalette.BTN_BORDER);
+            if (!UiTheme.draw(g, tabX[i], tabY, tabW[i], tabH,
+                    "book/tab" + (sel ? "_selected" : hover ? "_hover" : ""), "book/tab")) {
+                if (sel) g.fill(tabX[i], tabY, tabX[i] + tabW[i], tabY + tabH, BookPalette.TAB_SEL);
+                else if (hover) g.fill(tabX[i], tabY, tabX[i] + tabW[i], tabY + tabH, BookPalette.ROW_HOVER);
+                // Every tab is framed so it reads as clickable.
+                Palette.outline(g, tabX[i], tabY, tabW[i], tabH, BookPalette.BTN_BORDER);
+            }
             // A tab that accepts the icon being dragged gets a second, darker frame.
             if (dragging && DropRules.of(source, CodexController.targetOf(tabs[i]), searching()) != DropRules.Action.NONE)
                 Palette.outline(g, tabX[i] - 1, tabY - 1, tabW[i] + 2, tabH + 2, GridStyle.BOOK.target());
@@ -321,16 +327,19 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
     private void drawPageArrows(GuiGraphics g, int mx, int my) {
         if (hasPrev()) {
             int x = prevArrowX(), y = arrowY();
-            arrow(g, x, y, false, inRect(mx, my, x, y, 12, 12) ? BookPalette.INK : BookPalette.INK_SECOND);
+            arrow(g, x, y, false, inRect(mx, my, x, y, 12, 12));
         }
         if (hasNext()) {
             int x = nextArrowX(), y = arrowY();
-            arrow(g, x, y, true, inRect(mx, my, x, y, 12, 12) ? BookPalette.INK : BookPalette.INK_SECOND);
+            arrow(g, x, y, true, inRect(mx, my, x, y, 12, 12));
         }
     }
 
     /** Filled triangle inside a 12x12 box; {@code right} true points right, else left. */
-    private void arrow(GuiGraphics g, int bx, int by, boolean right, int colour) {
+    private void arrow(GuiGraphics g, int bx, int by, boolean right, boolean hover) {
+        String name = right ? "book/arrow_right" : "book/arrow_left";
+        if (UiTheme.draw(g, bx, by, 12, 12, name + (hover ? "_hover" : ""), name)) return;
+        int colour = hover ? BookPalette.INK : BookPalette.INK_SECOND;
         int w = 7, h = 9;
         int ox = bx + (12 - w) / 2, oy = by + (12 - h) / 2;
         int cy = oy + h / 2;

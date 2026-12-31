@@ -49,6 +49,7 @@ public class NoMoreSpellbooks {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modBus.addListener(com.nms.nomorespellbooks.client.NmsClient::registerKeys);
             modBus.addListener(com.nms.nomorespellbooks.client.PresetWheel::registerLayer);
+            modBus.addListener(com.nms.nomorespellbooks.client.ui.UiTheme::register);
         }
     }
 

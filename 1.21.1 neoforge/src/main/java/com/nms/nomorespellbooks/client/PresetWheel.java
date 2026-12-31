@@ -1,7 +1,10 @@
 package com.nms.nomorespellbooks.client;
 
 import com.nms.nomorespellbooks.NoMoreSpellbooks;
+import com.nms.nomorespellbooks.client.ui.Palette;
+import com.nms.nomorespellbooks.client.ui.UiTheme;
 import com.nms.nomorespellbooks.data.SpellPresets;
+import com.nms.nomorespellbooks.logic.UiColors;
 import com.nms.nomorespellbooks.network.NmsPayloads;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -26,6 +29,21 @@ public final class PresetWheel {
 
     private static final int RADIUS = 70;
     private static final int DEAD_ZONE = 20;
+
+    private static int text, textActive, fill, fillHover, border, borderHover, center;
+
+    /** Sets every colour: the resource packs' where given, else the built-in one here. */
+    public static void loadColors(UiColors c) {
+        text = c.get("wheel.text", 0xFFFFFFFF);
+        textActive = c.get("wheel.text_active", 0xFF59E0F0);
+        fill = c.get("wheel.fill", 0xC00B1A2E);
+        fillHover = c.get("wheel.fill_hover", 0xE0145C6E);
+        border = c.get("wheel.border", 0xFF1C6B82);
+        borderHover = c.get("wheel.border_hover", 0xFF59E0F0);
+        center = c.get("wheel.center", 0xC0FFFFFF);
+    }
+
+    static { loadColors(new UiColors(java.util.Map.of())); }
 
     private static boolean open;
     /** Fired by a click while the key is still held: stay shut until the key is let go. */
@@ -110,12 +128,12 @@ public final class PresetWheel {
         List<SpellPresets.Preset> presets = NmsClientData.PRESETS;
         if (presets.isEmpty()) {
             Component hint = Component.translatable("label.nomorespellbooks.presets_none_saved");
-            g.drawCenteredString(font, hint, cx, cy - 4, 0xFFFFFFFF);
+            g.drawCenteredString(font, hint, cx, cy - 4, text);
             return;
         }
         int hovered = sliceUnderPointer(mc);
         int n = presets.size();
-        g.fill(cx - 2, cy - 2, cx + 2, cy + 2, 0xC0FFFFFF);
+        g.fill(cx - 2, cy - 2, cx + 2, cy + 2, center);
         for (int i = 0; i < n; i++) {
             double angle = Math.PI * 2 * i / n;
             int lx = cx + (int) Math.round(Math.sin(angle) * RADIUS);
@@ -124,13 +142,11 @@ public final class PresetWheel {
             int w = font.width(name) + 10, h = 14;
             int x0 = lx - w / 2, y0 = ly - h / 2;
             boolean hot = i == hovered;
-            g.fill(x0, y0, x0 + w, y0 + h, hot ? 0xE0145C6E : 0xC00B1A2E);
-            int border = hot ? 0xFF59E0F0 : 0xFF1C6B82;
-            g.fill(x0, y0, x0 + w, y0 + 1, border);
-            g.fill(x0, y0 + h - 1, x0 + w, y0 + h, border);
-            g.fill(x0, y0, x0 + 1, y0 + h, border);
-            g.fill(x0 + w - 1, y0, x0 + w, y0 + h, border);
-            int colour = i == NmsClientData.activePreset ? 0xFF59E0F0 : 0xFFFFFFFF;
+            if (!UiTheme.draw(g, x0, y0, w, h, "wheel/slice" + (hot ? "_hover" : ""), "wheel/slice")) {
+                g.fill(x0, y0, x0 + w, y0 + h, hot ? fillHover : fill);
+                Palette.outline(g, x0, y0, w, h, hot ? borderHover : border);
+            }
+            int colour = i == NmsClientData.activePreset ? textActive : text;
             g.drawCenteredString(font, name, lx, ly - 4, colour);
         }
     }

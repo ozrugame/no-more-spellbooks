@@ -194,7 +194,7 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
             }
         }
         int boxY = y + h - PAD - BTN_H - 8 - BTN_H;
-        g.fill(x + PAD - 1, boxY, x + w - PAD + 1, boxY + BTN_H, PopupTheme.book() ? 0x22000000 : 0xF0102A44);
+        PopupTheme.inset(g, x + PAD - 1, boxY, w - PAD * 2 + 2, BTN_H);
         for (var widget : this.renderables) widget.render(g, mx, my, pt);
     }
 
