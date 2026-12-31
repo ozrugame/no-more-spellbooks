@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.1
+
+### Fixed
+
+- **Preset clicks right after a reorder or delete** no longer land on the wrong preset. ▲/▼ and Delete
+  now update the list at once instead of waiting for the server.
+- **Overwrite asks first**, like Delete: click once for "Overwrite?", again to confirm.
+- **Rename** with nothing typed in the box puts that preset's name there to edit (the button reads
+  Apply) instead of renaming it to "Preset N".
+- **Quick swap wheel:** clicking while the wheel is open now swaps to the preset under the pointer.
+  Before, the click grabbed the mouse and left the wheel stuck. The wheel also closes when you leave
+  a world.
+- **Quick list:** ▲/▼ are greyed while a swap runs, matching the preset names.
+- **Book style:** the title and the text boxes no longer have a drop shadow that smudged the ink, and
+  the page number no longer sits on the page's bottom edge.
+- **Panel style:** the search text no longer sits on the search box's border.
+- **Preset limits on load:** saved names longer than 24 characters and lists longer than 8 presets are
+  cut to the limit when a world loads.
+
 ## 1.6.0
 
 Save loadouts as presets and swap between them — from the codex or, mid-fight, from a quick swap

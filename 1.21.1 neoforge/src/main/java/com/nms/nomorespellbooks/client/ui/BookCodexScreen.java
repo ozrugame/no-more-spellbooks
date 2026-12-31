@@ -99,7 +99,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         layoutTabs();
 
         int searchH = 11;
-        search = new EditBox(this.font, contentX + 2, searchY + 1, contentW - 4, searchH - 2,
+        search = PopupTheme.editBox(this.font, contentX + 2, searchY + 1, contentW - 4, searchH - 2,
             Component.literal("Search"));
         search.setBordered(false);
         search.setMaxLength(64);
@@ -218,7 +218,7 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
         layoutGrid();
         drawBook(g);
 
-        g.drawCenteredString(this.font, this.title, left + BOOK_W / 2, titleY, BookPalette.INK);
+        PopupTheme.centered(g, this.font, this.title, left + BOOK_W / 2, titleY, BookPalette.INK);
 
         drawTabs(g, mx, my);
 
@@ -239,12 +239,12 @@ public class BookCodexScreen extends Screen implements NmsRefreshable {
 
         if (footer != null && Util.getMillis() <= footerUntil) {
             g.drawString(this.font, footer, left + BOOK_W / 2 - this.font.width(footer) / 2,
-                top + BOOK_H - 13, GridStyle.BOOK.warning(), false);
+                top + BOOK_H - 16, GridStyle.BOOK.warning(), false);
         } else {
             footer = null;
             String pageStr = "Page " + (grid.page() + 1) + "/" + grid.pageCount();
             g.drawString(this.font, pageStr, left + BOOK_W / 2 - this.font.width(pageStr) / 2,
-                top + BOOK_H - 13, BookPalette.INK_SECOND, false);
+                top + BOOK_H - 16, BookPalette.INK_SECOND, false);
         }
 
         renderSwapProgress(g);

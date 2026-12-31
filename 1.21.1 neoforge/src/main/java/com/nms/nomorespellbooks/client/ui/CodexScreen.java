@@ -90,7 +90,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
 
         int searchY = tabY + tabH + 4;
         int searchH = 14;
-        search = new EditBox(this.font, left + pad + 1, searchY + 1, WIN_W - pad * 2 - 2, searchH - 2,
+        search = new EditBox(this.font, left + pad + 4, searchY + 3, WIN_W - pad * 2 - 8, searchH - 4,
             Component.literal("Search"));
         search.setBordered(false);
         search.setMaxLength(64);
@@ -216,7 +216,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         g.fill(left + 1, top + 1, left + WIN_W - 1, top + 16, Palette.INNER_FILL);
         g.drawCenteredString(this.font, this.title, left + WIN_W / 2, top + 5, Palette.TEXT_HEADER);
 
-        Palette.innerPanel(g, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2);
+        Palette.innerPanel(g, search.getX() - 4, search.getY() - 3, search.getWidth() + 8, search.getHeight() + 4);
         Palette.innerPanel(g, listX, listY, listW, listH);
 
         if (showSlotLine()) {
