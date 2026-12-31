@@ -12,7 +12,7 @@ public final class NineSlice {
 
     /** Whether the borders leave at least one pixel of centre to repeat. */
     public static boolean valid(int texW, int texH, int left, int top, int right, int bottom) {
-        return left >= 0 && top >= 0 && right >= 0 && bottom >= 0 && left + right < texW && top + bottom < texH;
+        return left >= 0 && top >= 0 && right >= 0 && bottom >= 0 && (long) left + right < texW && (long) top + bottom < texH;
     }
 
     /** Borders shrink when the target is too small for them; all borders 0 simply tiles the texture. */

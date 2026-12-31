@@ -63,5 +63,8 @@ class NineSliceTest {
         assertFalse(NineSlice.valid(8, 8, 4, 0, 4, 0)); // no centre left to repeat
         assertFalse(NineSlice.valid(0, 8, 0, 0, 0, 0));
         assertFalse(NineSlice.valid(8, 8, -1, 0, 0, 0));
+        int huge = 1 << 30; // two of these overflow an int
+        assertFalse(NineSlice.valid(8, 8, huge, 0, huge, 0));
+        assertFalse(NineSlice.valid(8, 8, 0, huge, 0, huge));
     }
 }
