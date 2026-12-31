@@ -22,6 +22,7 @@ final class PopupTheme {
     static boolean book() { return Config.uiStyle() == 1; }
 
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        if (UiTheme.draw(g, x, y, w, h, book() ? "book/popup" : "panel/popup")) return;
         if (!book()) { Palette.panel(g, x, y, w, h); return; }
         g.fill(x, y, x + w, y + h, BookPalette.COVER);
         Palette.outline(g, x, y, w, h, BookPalette.COVER_EDGE);
@@ -42,6 +43,12 @@ final class PopupTheme {
     static void centered(GuiGraphics g, Font font, FormattedCharSequence text, int cx, int y, int colour) {
         if (book()) g.drawString(font, text, cx - font.width(text) / 2, y, colour, false);
         else g.drawCenteredString(font, text, cx, y, colour);
+    }
+
+    /** Well behind a text box. */
+    static void inset(GuiGraphics g, int x, int y, int w, int h) {
+        if (!UiTheme.draw(g, x, y, w, h, book() ? "book/inset" : "panel/inset"))
+            g.fill(x, y, x + w, y + h, book() ? BookPalette.INSET : Palette.INNER_FILL);
     }
 
     static AbstractButton button(int x, int y, int w, int h, Component label, Runnable onPress) {
