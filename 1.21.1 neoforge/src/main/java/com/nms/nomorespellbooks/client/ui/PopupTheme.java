@@ -4,6 +4,7 @@ import com.nms.nomorespellbooks.Config;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -45,5 +46,12 @@ final class PopupTheme {
     static AbstractButton button(int x, int y, int w, int h, Component label, Runnable onPress) {
         return book() ? new BookButton(x, y, w, h, label, onPress)
                       : new PanelButton(x, y, w, h, label, onPress);
+    }
+
+    /** A text box whose text is flat ink in the book style. */
+    static EditBox editBox(Font font, int x, int y, int w, int h, Component label) {
+        EditBox box = new EditBox(font, x, y, w, h, label);
+        box.setTextShadow(!book());
+        return box;
     }
 }

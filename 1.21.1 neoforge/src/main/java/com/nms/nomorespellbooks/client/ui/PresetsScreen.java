@@ -125,7 +125,7 @@ public class PresetsScreen extends Screen implements NmsRefreshable {
         }
 
         int boxY = y + h - PAD - BTN_H - 8 - BTN_H;
-        nameBox = new EditBox(this.font, x + PAD + 1, boxY + 3, w - PAD * 2 - 2, BTN_H - 4,
+        nameBox = PopupTheme.editBox(this.font, x + PAD + 1, boxY + 3, w - PAD * 2 - 2, BTN_H - 4,
             Component.translatable("label.nomorespellbooks.preset_name"));
         nameBox.setMaxLength(PresetRules.MAX_NAME);
         nameBox.setBordered(false);

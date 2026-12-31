@@ -18,13 +18,13 @@ public final class PresetRules {
         return n >= 1 && n <= MAX_NAME;
     }
 
-    /** The name offered for a new preset when the player already has {@code existingCount}. */
     /** A saved name cut to {@link #MAX_NAME}: stored data may be hand-edited past what the server accepts. */
     public static String clampName(String name) {
         if (name == null) return "";
         return name.length() <= MAX_NAME ? name : name.substring(0, MAX_NAME);
     }
 
+    /** The name offered for a new preset when the player already has {@code existingCount}. */
     public static String defaultName(int existingCount) {
         return "Preset " + (existingCount + 1);
     }

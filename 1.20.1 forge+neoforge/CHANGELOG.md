@@ -13,6 +13,9 @@
   Before, the click grabbed the mouse and left the wheel stuck. The wheel also closes when you leave
   a world.
 - **Quick list:** ▲/▼ are greyed while a swap runs, matching the preset names.
+- **Book style:** the title and the text boxes no longer have a drop shadow that smudged the ink, and
+  the page number no longer sits on the page's bottom edge.
+- **Panel style:** the search text no longer sits on the search box's border.
 - **Preset limits on load:** saved names longer than 24 characters and lists longer than 8 presets are
   cut to the limit when a world loads.
 
