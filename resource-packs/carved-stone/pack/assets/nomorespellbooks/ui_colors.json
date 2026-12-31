@@ -1,0 +1,27 @@
+{
+  "panel": {
+    "text": "#F4EFE3",
+    "text_second": "#D9D5C4",
+    "text_disabled": "#A3A294",
+    "accent": "#EBCF86",
+    "border": "#A3A294",
+    "border_dim": "#6B6663",
+    "inset": "#353232",
+    "row_hover": "#246B6663",
+    "warning": "#F2BC9C",
+    "progress": "#C9A24B",
+    "progress_back": "#3B3838"
+  },
+  "book": {
+    "text": "#2B2A2A",
+    "text_second": "#3B3838",
+    "text_disabled": "#6B6663",
+    "divider": "#A3A294",
+    "row_hover": "#227A5A22",
+    "warning": "#613429"
+  },
+  "wheel": {
+    "text": "#F4EFE3",
+    "text_active": "#EBCF86"
+  }
+}
