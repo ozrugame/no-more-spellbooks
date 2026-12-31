@@ -90,7 +90,7 @@ public class CodexScreen extends Screen implements NmsRefreshable {
 
         int searchY = tabY + tabH + 4;
         int searchH = 14;
-        search = new EditBox(this.font, left + pad + 1, searchY + 1, WIN_W - pad * 2 - 2, searchH - 2,
+        search = new EditBox(this.font, left + pad + 4, searchY + 3, WIN_W - pad * 2 - 8, searchH - 4,
             Component.literal("Search"));
         search.setBordered(false);
         search.setMaxLength(64);
@@ -213,10 +213,11 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         layoutGrid();
 
         Palette.panel(g, left, top, WIN_W, WIN_H);
-        g.fill(left + 1, top + 1, left + WIN_W - 1, top + 16, Palette.INNER_FILL);
+        if (!UiTheme.draw(g, left + 1, top + 1, WIN_W - 2, 15, "panel/title_bar"))
+            g.fill(left + 1, top + 1, left + WIN_W - 1, top + 16, Palette.INNER_FILL);
         g.drawCenteredString(this.font, this.title, left + WIN_W / 2, top + 5, Palette.TEXT_HEADER);
 
-        Palette.innerPanel(g, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2);
+        Palette.innerPanel(g, search.getX() - 4, search.getY() - 3, search.getWidth() + 8, search.getHeight() + 4);
         Palette.innerPanel(g, listX, listY, listW, listH);
 
         if (showSlotLine()) {
@@ -241,8 +242,8 @@ public class CodexScreen extends Screen implements NmsRefreshable {
         String left = CodexController.formatTicks(task.ticksLeft());
         int barRight = swapBarRight - this.font.width(left) - 4;
         int y = listY + 2 + (BAR_H - 4) / 2 - 2;
-        g.fill(swapBarX, y, barRight, y + 4, Palette.BTN_FILL_DISABLED);
-        g.fill(swapBarX, y, swapBarX + (int) ((barRight - swapBarX) * task.progress()), y + 4, Palette.TEXT_HEADER);
+        g.fill(swapBarX, y, barRight, y + 4, Palette.PROGRESS_BACK);
+        g.fill(swapBarX, y, swapBarX + (int) ((barRight - swapBarX) * task.progress()), y + 4, Palette.PROGRESS);
         g.drawString(this.font, left, barRight + 4, y - 2, Palette.TEXT_SECOND, false);
     }
 

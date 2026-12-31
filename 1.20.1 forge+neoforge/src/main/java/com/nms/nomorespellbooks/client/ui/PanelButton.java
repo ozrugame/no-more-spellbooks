@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Small panel-styled button for the Tensura-look codex: 1px cyan border, navy fill, hover/active
- * tint and a disabled state. Drawn entirely procedurally (no textures).
+ * tint and a disabled state, or a resource pack's button images.
  */
 public class PanelButton extends AbstractButton {
     private final Runnable onPress;
@@ -54,8 +54,11 @@ public class PanelButton extends AbstractButton {
         }
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        g.fill(x, y, x + w, y + h, fill);
-        Palette.outline(g, x, y, w, h, border);
+        String state = !active ? "_disabled" : selected ? "_selected" : hovered ? "_hover" : "";
+        if (!UiTheme.draw(g, x, y, w, h, "panel/button" + state, "panel/button")) {
+            g.fill(x, y, x + w, y + h, fill);
+            Palette.outline(g, x, y, w, h, border);
+        }
 
         Minecraft mc = Minecraft.getInstance();
         Component msg = getMessage();

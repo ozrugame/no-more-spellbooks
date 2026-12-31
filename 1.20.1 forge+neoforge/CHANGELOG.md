@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.7.0
+
+Restyle the interface with a resource pack.
+
+### Added
+
+- **Resource packs can restyle the interface.** A pack can replace the images of the codex, the pop-ups,
+  the preset manager and the quick swap wheel, in both the panel and the book style, and set the
+  colours in `assets/nomorespellbooks/ui_colors.json`. Every image and colour is optional: what a pack
+  leaves out keeps the mod's own look, and without a pack nothing changes. Mistakes in a pack are
+  written to the log with the pack's name. A pack changes the look only, not where things are.
+- **Carved Stone**, a resource pack for this mod, is available as a separate download. One file works on
+  both 1.20.1 and 1.21.1.
+
+## 1.6.1
+
+### Fixed
+
+- **Preset clicks right after a reorder or delete** no longer land on the wrong preset. ▲/▼ and Delete
+  now update the list at once instead of waiting for the server.
+- **Overwrite asks first**, like Delete: click once for "Overwrite?", again to confirm.
+- **Rename** with nothing typed in the box puts that preset's name there to edit (the button reads
+  Apply) instead of renaming it to "Preset N".
+- **Quick swap wheel:** clicking while the wheel is open now swaps to the preset under the pointer.
+  Before, the click grabbed the mouse and left the wheel stuck. The wheel also closes when you leave
+  a world.
+- **Quick list:** ▲/▼ are greyed while a swap runs, matching the preset names.
+- **Book style:** the title and the text boxes no longer have a drop shadow that smudged the ink, and
+  the page number no longer sits on the page's bottom edge.
+- **Panel style:** the search text no longer sits on the search box's border.
+- **Preset limits on load:** saved names longer than 24 characters and lists longer than 8 presets are
+  cut to the limit when a world loads.
+
 ## 1.6.0
 
 Save loadouts as presets and swap between them — from the codex or, mid-fight, from a quick swap

@@ -1,11 +1,13 @@
 package com.nms.nomorespellbooks.bridge;
 
+import io.redspace.ironsspellbooks.api.magic.LearnedSpellData;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainerMutable;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.capabilities.magic.SyncedSpellData;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -167,14 +169,21 @@ public final class IronsSpellsBridge {
      *
      * <p>{@code AbstractSpell.isLearned} reads (server side) from
      * {@code MagicData.getPlayerMagicData(player).getSyncedData().isSpellLearned(spell)}.
-     * {@code SyncedSpellData.learnSpell(spell)} adds the spell's resource to that same
+     * {@link #replaceIronsLearned} puts the spell's resource in that same
      * {@code LearnedSpellData.learnedSpells} set and re-syncs to the client. Call server side.</p>
      */
     public static void markIronsLearned(Player player, ResourceLocation spellId) {
         try {
             AbstractSpell s = SpellRegistry.getSpell(spellId);
             if (s == null || s == SpellRegistry.none()) return;
-            MagicData.getPlayerMagicData(player).getSyncedData().learnSpell(s);
+            var synced = MagicData.getPlayerMagicData(player).getSyncedData();
+            try {
+                var known = new java.util.HashSet<>(((LearnedSpellData) ironsLearnedField().get(synced)).learnedSpells);
+                known.add(s.getSpellResource());
+                replaceIronsLearned(synced, known);
+            } catch (ReflectiveOperationException e) { // Iron's moved the field
+                synced.learnSpell(s);
+            }
         } catch (Throwable t) {
             com.nms.nomorespellbooks.NoMoreSpellbooks.LOG.debug("Could not mark Iron's learned: {}", t.toString());
         }
@@ -183,9 +192,9 @@ public final class IronsSpellsBridge {
     /**
      * Make Iron's own learned-spell set match the supplied ids, plus every unlock the player has
      * earned elsewhere. Iron's exposes no single-spell "forget" call (only {@code learnSpell} and
-     * {@code forgetAllSpells}), so an unlearn is realised by forgetting everything and re-learning
-     * whatever the player still has. Cheap enough for the rare unlearn action and keeps Iron's in
-     * lock-step with our data without reflecting into private fields. Call server side.
+     * {@code forgetAllSpells}), so an unlearn is realised by replacing the whole set with whatever
+     * the player still has. Cheap enough for the rare unlearn action and keeps Iron's in lock-step
+     * with our data. Call server side.
      *
      * <p>Iron's stores unlocks (Eldritch research and anything else behind
      * {@code requiresLearning()}) in that same set, so a blind wipe would silently destroy research
@@ -202,15 +211,42 @@ public final class IronsSpellsBridge {
                 if (requiresUnlock(s) && synced.isSpellLearned(s)) unlocks.add(s);
             }
 
-            synced.forgetAllSpells();
-            for (AbstractSpell s : unlocks) synced.learnSpell(s);
+            java.util.Set<ResourceLocation> known = new java.util.HashSet<>();
+            for (AbstractSpell s : unlocks) known.add(s.getSpellResource());
             for (ResourceLocation id : learnedIds) {
                 AbstractSpell s = SpellRegistry.getSpell(id);
-                if (s != null && s != SpellRegistry.none()) synced.learnSpell(s);
+                if (s != null && s != SpellRegistry.none()) known.add(s.getSpellResource());
+            }
+            try {
+                replaceIronsLearned(synced, known);
+            } catch (ReflectiveOperationException e) { // Iron's moved the field
+                synced.forgetAllSpells();
+                for (ResourceLocation id : known) synced.learnSpell(SpellRegistry.getSpell(id));
             }
         } catch (Throwable t) {
             com.nms.nomorespellbooks.NoMoreSpellbooks.LOG.debug("Could not reconcile Iron's learned: {}", t.toString());
         }
+    }
+
+    /**
+     * Swap in a new learned set and sync it. Iron's sync packet keeps a reference to the player's data
+     * and NeoForge encodes it later on the network thread, so changing the set in place (what Iron's
+     * {@code learnSpell} and {@code forgetAllSpells} do) while a packet waits throws
+     * ConcurrentModificationException there and disconnects the player.
+     */
+    private static void replaceIronsLearned(SyncedSpellData synced, java.util.Set<ResourceLocation> spells)
+            throws ReflectiveOperationException {
+        LearnedSpellData next = new LearnedSpellData();
+        next.learnedSpells.addAll(spells);
+        java.lang.invoke.VarHandle.releaseFence(); // the filled set is visible before the swap is
+        ironsLearnedField().set(synced, next);
+        synced.doSync();
+    }
+
+    private static java.lang.reflect.Field ironsLearnedField() throws NoSuchFieldException {
+        java.lang.reflect.Field f = SyncedSpellData.class.getDeclaredField("learnedSpellData");
+        f.setAccessible(true);
+        return f;
     }
 
     /** Every enabled spell registered with Iron's (empty list if the registry is unavailable). */

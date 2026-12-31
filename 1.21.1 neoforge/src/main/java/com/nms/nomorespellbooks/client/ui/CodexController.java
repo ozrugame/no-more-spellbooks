@@ -388,11 +388,30 @@ public final class CodexController {
     }
 
     public void swapPreset(int index) { toServer(new NmsPayloads.SwapPreset(index)); }
-    public void movePreset(int index, int delta) { toServer(new NmsPayloads.MovePreset(index, delta)); }
+    public void movePreset(int index, int delta) {
+        toServer(new NmsPayloads.MovePreset(index, delta));
+        editPresetsLocally(p -> p.move(index, delta));
+    }
     /** {@code index} -1 saves the current loadout as a new preset. */
     public void savePreset(int index, String name) { toServer(new NmsPayloads.SavePreset(index, name)); }
     public void renamePreset(int index, String name) { toServer(new NmsPayloads.RenamePreset(index, name)); }
-    public void deletePreset(int index) { toServer(new NmsPayloads.DeletePreset(index)); }
+    public void deletePreset(int index) {
+        toServer(new NmsPayloads.DeletePreset(index));
+        editPresetsLocally(p -> p.remove(index));
+    }
+
+    /**
+     * Apply a reorder or delete to the client's copy at once, the way the server will, and rebuild the
+     * open screen — otherwise a click before the server's answer lands on whichever preset has moved
+     * into that row. The server's next SyncPresets (also sent when it refuses) replaces this copy.
+     */
+    private static void editPresetsLocally(java.util.function.Consumer<com.nms.nomorespellbooks.data.SpellPresets> edit) {
+        var local = new com.nms.nomorespellbooks.data.SpellPresets(NmsClientData.PRESETS, NmsClientData.activePreset);
+        edit.accept(local);
+        NmsClientData.PRESETS = local.list();
+        NmsClientData.activePreset = local.active();
+        if (Minecraft.getInstance().screen instanceof NmsRefreshable r) r.nmsRefresh();
+    }
 
     // ---- actions --------------------------------------------------------
 

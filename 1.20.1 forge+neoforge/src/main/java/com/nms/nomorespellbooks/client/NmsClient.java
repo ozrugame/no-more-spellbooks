@@ -6,11 +6,13 @@ import com.nms.nomorespellbooks.NoMoreSpellbooks;
 import com.nms.nomorespellbooks.client.ui.BookCodexScreen;
 import com.nms.nomorespellbooks.client.ui.CodexScreen;
 import com.nms.nomorespellbooks.client.ui.NmsRefreshable;
+import com.nms.nomorespellbooks.client.ui.UiTheme;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
@@ -44,6 +46,11 @@ public final class NmsClient {
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiOverlaysEvent e) {
         PresetWheel.registerOverlay(e);
+    }
+
+    @SubscribeEvent
+    public static void registerReloadListeners(RegisterClientReloadListenersEvent e) {
+        e.registerReloadListener(new UiTheme());
     }
 
     @Mod.EventBusSubscriber(modid = NoMoreSpellbooks.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -88,6 +95,12 @@ public final class NmsClient {
         @SubscribeEvent
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
             NmsClientData.clearOffer();
+            PresetWheel.reset();
+        }
+
+        @SubscribeEvent
+        public static void onMouseButton(net.minecraftforge.client.event.InputEvent.MouseButton.Pre e) {
+            PresetWheel.onMouseButton(e);
         }
     }
 }

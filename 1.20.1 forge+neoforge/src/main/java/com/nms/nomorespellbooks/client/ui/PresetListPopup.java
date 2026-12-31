@@ -54,15 +54,19 @@ public class PresetListPopup extends Screen implements NmsRefreshable {
         y = Math.max(4, Math.min(anchorY, this.height - h - 4));
 
         nameButtons.clear();
+        // The server refuses reordering while locked or mid-swap; grey the arrows to match.
+        boolean busy = CodexController.locked()
+            || (com.nms.nomorespellbooks.client.NmsClientData.task != null
+                && com.nms.nomorespellbooks.client.NmsClientData.task.isSwap());
         for (int i = 0; i < presets.size(); i++) {
             final int index = i;
             int ry = y + PAD + i * ROW_H + (ROW_H - ARROW) / 2;
             AbstractButton up = PopupTheme.button(x + PAD, ry, ARROW, ARROW, Component.literal("▲"),
                 () -> controller.movePreset(index, -1));
-            up.active = i > 0;
+            up.active = !busy && i > 0;
             AbstractButton down = PopupTheme.button(x + PAD + ARROW + 1, ry, ARROW, ARROW, Component.literal("▼"),
                 () -> controller.movePreset(index, 1));
-            down.active = i < presets.size() - 1;
+            down.active = !busy && i < presets.size() - 1;
             addRenderableWidget(up);
             addRenderableWidget(down);
             String label = presets.get(i).name() + (i == CodexController.activePreset() ? "  ←" : "");
