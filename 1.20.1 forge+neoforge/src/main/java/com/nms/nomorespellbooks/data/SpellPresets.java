@@ -17,6 +17,7 @@ public final class SpellPresets {
     /** One saved loadout: spells, levels and order, with a name. */
     public record Preset(String name, List<InstalledEntry> entries) {
         public Preset {
+            name = PresetRules.clampName(name);
             entries = List.copyOf(entries);
         }
 
@@ -38,8 +39,9 @@ public final class SpellPresets {
     public SpellPresets() { this(List.of(), -1); }
 
     public SpellPresets(List<Preset> presets, int active) {
-        this.presets = new ArrayList<>(presets);
-        this.active = active >= 0 && active < presets.size() ? active : -1;
+        // Saved data past the cap (hand-edited) keeps only the first MAX_PRESETS.
+        this.presets = new ArrayList<>(presets.subList(0, Math.min(presets.size(), PresetRules.MAX_PRESETS)));
+        this.active = active >= 0 && active < this.presets.size() ? active : -1;
     }
 
     public List<Preset> list() { return List.copyOf(presets); }

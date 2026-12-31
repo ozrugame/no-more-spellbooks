@@ -29,8 +29,11 @@ public class BookButton extends AbstractButton {
         boolean hovered = this.isHoveredOrFocused();
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
-        if (this.active && hovered) g.fill(x, y, x + w, y + h, BookPalette.ROW_HOVER);
-        Palette.outline(g, x, y, w, h, this.active ? BookPalette.BTN_BORDER : BookPalette.INK_DISABLED);
+        String state = !this.active ? "_disabled" : hovered ? "_hover" : "";
+        if (!UiTheme.draw(g, x, y, w, h, "book/button" + state, "book/button")) {
+            if (this.active && hovered) g.fill(x, y, x + w, y + h, BookPalette.ROW_HOVER);
+            Palette.outline(g, x, y, w, h, this.active ? BookPalette.BTN_BORDER : BookPalette.INK_DISABLED);
+        }
 
         int textColour = !this.active ? BookPalette.INK_DISABLED
             : hovered ? BookPalette.INK : BookPalette.INK_SECOND;

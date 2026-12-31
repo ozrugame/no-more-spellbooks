@@ -4,6 +4,7 @@ import com.nms.nomorespellbooks.Config;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -20,6 +21,7 @@ final class PopupTheme {
     static boolean book() { return Config.uiStyle() == 1; }
 
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        if (UiTheme.draw(g, x, y, w, h, book() ? "book/popup" : "panel/popup")) return;
         if (!book()) { Palette.panel(g, x, y, w, h); return; }
         g.fill(x, y, x + w, y + h, BookPalette.COVER);
         Palette.outline(g, x, y, w, h, BookPalette.COVER_EDGE);
@@ -42,8 +44,21 @@ final class PopupTheme {
         else g.drawCenteredString(font, text, cx, y, colour);
     }
 
+    /** Well behind a text box. */
+    static void inset(GuiGraphics g, int x, int y, int w, int h) {
+        if (!UiTheme.draw(g, x, y, w, h, book() ? "book/inset" : "panel/inset"))
+            g.fill(x, y, x + w, y + h, book() ? BookPalette.INSET : Palette.INNER_FILL);
+    }
+
     static AbstractButton button(int x, int y, int w, int h, Component label, Runnable onPress) {
         return book() ? new BookButton(x, y, w, h, label, onPress)
                       : new PanelButton(x, y, w, h, label, onPress);
+    }
+
+    /** A text box whose text is flat ink in the book style. */
+    static EditBox editBox(Font font, int x, int y, int w, int h, Component label) {
+        EditBox box = new EditBox(font, x, y, w, h, label);
+        box.setTextShadow(!book());
+        return box;
     }
 }

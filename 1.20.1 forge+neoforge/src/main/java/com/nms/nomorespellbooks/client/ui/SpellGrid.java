@@ -170,10 +170,10 @@ public final class SpellGrid {
             g.fill(ix, iy, ix + IconGrid.ICON, iy + IconGrid.ICON, style.lockTint());
             // a small padlock: shackle over a body, bottom-right
             int lx = ix + IconGrid.ICON - 6, ly = iy + IconGrid.ICON - 7;
-            g.fill(lx + 1, ly, lx + 4, ly + 1, 0xFF202020);
-            g.fill(lx + 1, ly, lx + 2, ly + 3, 0xFF202020);
-            g.fill(lx + 3, ly, lx + 4, ly + 3, 0xFF202020);
-            g.fill(lx, ly + 3, lx + 5, ly + 7, 0xFFE0C040);
+            g.fill(lx + 1, ly, lx + 4, ly + 1, style.lockShackle());
+            g.fill(lx + 1, ly, lx + 2, ly + 3, style.lockShackle());
+            g.fill(lx + 3, ly, lx + 4, ly + 3, style.lockShackle());
+            g.fill(lx, ly + 3, lx + 5, ly + 7, style.lockBody());
         }
 
         SpellTask task = CodexController.taskFor(row, tab);
