@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.0
+
+Restyle the interface with a resource pack.
+
+### Added
+
+- **Resource packs can restyle the interface.** A pack can replace the images of the codex, the pop-ups,
+  the preset manager and the quick swap wheel, in both the panel and the book style, and set the
+  colours in `assets/nomorespellbooks/ui_colors.json`. Every image and colour is optional: what a pack
+  leaves out keeps the mod's own look, and without a pack nothing changes. Mistakes in a pack are
+  written to the log with the pack's name. A pack changes the look only, not where things are.
+- **Carved Stone**, a resource pack for this mod, is available as a separate download. One file works on
+  both 1.20.1 and 1.21.1.
+
 ## 1.6.1
 
 ### Fixed
