@@ -44,7 +44,8 @@ All paths are under `assets/nomorespellbooks/`.
 
 | Folder | Files | Used for |
 |---|---|---|
-| `panel/` | `window`, `title_bar`, `inset` | Tensura-style codex and popups; `inset` is the search box, spell list and name box |
+| `panel/` | `window` (320×200), `title_bar` (318×15), `inset` | Tensura-style codex; `inset` is the search box, spell list and name box |
+| `panel/` | `popup` | popups; falls back to `window`. Added with the first pack: a window with corner carvings cannot stretch to every popup size |
 | `panel/` | `button`, `button_hover`, `button_selected`, `button_disabled` | buttons and tabs |
 | `book/` | `cover`, `page` | book codex (340×208, page inset 6) |
 | `book/` | `popup`, `inset` | popups and the name box in book style |
@@ -105,9 +106,12 @@ pack still loads. Nothing in a pack may crash the game or stop the reload.
 Known limit: a codex left open while a server pushes a new pack keeps some old text colours until it
 is reopened.
 
-## Example pack
+## Packs
 
-`example-resource-pack/` at the repo root, zipped for the release page: images and colours that match
+`resource-packs/carved-stone/` is the first real pack: original pixel art in the mood of PlayerEx's
+carved stone, drawn by `build.py`. It contains no PlayerEx file.
+
+Still to do: `example-resource-pack/` at the repo root, zipped for the release page: images and colours that match
 the default look, plus a short README with the tables above. It declares pack format 15 with
 `supported_formats` 15–34, so both versions accept it.
 
